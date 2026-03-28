@@ -53,8 +53,15 @@ export default function ClassScheduler() {
 
     const sList = await api.getStaff(staffDeptId);
     const subList = await api.getSubjects(selectedDept, undefined, selectedSemester);
+    const assignments = await api.getAssignments(selectedSection);
+
+    // Map existing assignments for current subjects
+    const subjectIds = subList.map(s => s.id);
+    const filteredAssignments = assignments.filter(a => subjectIds.includes(a.subjectId));
+
     setStaffList(sList);
     setSubjects(subList);
+    setSessionAssignments(filteredAssignments);
   };
 
   useEffect(() => {
@@ -67,28 +74,42 @@ export default function ClassScheduler() {
     if (!activeSubjectId) return;
 
     try {
-      await api.assignStaff(activeSubjectId, staffId);
-
+      const existingAssignment = sessionAssignments.find(a => a.subjectId === activeSubjectId);
       const subject = subjects.find(s => s.id === activeSubjectId);
       const staff = staffList.find(s => s.id === staffId);
 
-      // Track session assignment locally to cleanly separate overlapping global assignments
+      if (existingAssignment) {
+        // Unassign old staff first to maintain correct workload in DB
+        await api.unassignStaff(activeSubjectId, existingAssignment.staffId, selectedSection);
+      }
+
+      await api.assignStaff(activeSubjectId, staffId, selectedSection);
+
+      // Track session assignment locally
       setSessionAssignments(prev => {
         const filtered = prev.filter(a => a.subjectId !== activeSubjectId);
         return [...filtered, { subjectId: activeSubjectId, staffId }];
       });
 
       // Update UI log
+      const isChange = !!existingAssignment;
+      const oldStaffName = isChange ? staffList.find(s => s.id === existingAssignment.staffId)?.name : null;
+
       const logEntry = (
-        <div className="flex items-center gap-3 text-sm p-3 bg-white rounded-lg border border-gray-100 shadow-sm">
-          <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />
-          <span className="font-medium text-gray-900">{subject?.name}</span>
+        <div className={`flex items-center gap-3 text-sm p-3 bg-white rounded-lg border shadow-sm ${isChange ? 'border-amber-100' : 'border-gray-100'}`}>
+          {isChange ? <RotateCcw className="w-5 h-5 text-amber-500 flex-shrink-0" /> : <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />}
+          <div className="flex flex-col">
+            <span className="font-medium text-gray-900">{subject?.name}</span>
+            {isChange && <span className="text-[10px] text-gray-500 italic">Changed from {oldStaffName}</span>}
+          </div>
           <span className="text-gray-400">→</span>
           <span className="flex items-center gap-1 font-medium">
             <User className="w-4 h-4 text-gray-500" />
             {staff?.name}
           </span>
-          <span className="ml-auto text-xs px-2 py-1 bg-emerald-100 text-emerald-700 rounded-md font-medium">Assigned</span>
+          <span className={`ml-auto text-xs px-2 py-1 rounded-md font-medium ${isChange ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+            {isChange ? 'Re-assigned' : 'Assigned'}
+          </span>
         </div>
       );
 
@@ -100,14 +121,50 @@ export default function ClassScheduler() {
     }
   };
 
+  const handleUnassignStaff = async (subjectId: string, staffId: string) => {
+    try {
+      await api.unassignStaff(subjectId, staffId, selectedSection);
+      
+      const subject = subjects.find(s => s.id === subjectId);
+      const staff = staffList.find(s => s.id === staffId);
+
+      setSessionAssignments(prev => prev.filter(a => a.subjectId !== subjectId));
+
+      const logEntry = (
+        <div className="flex items-center gap-3 text-sm p-3 bg-white rounded-lg border border-red-100 shadow-sm">
+          <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0" />
+          <span className="font-medium text-gray-900">{subject?.name}</span>
+          <span className="text-gray-400">×</span>
+          <span className="flex items-center gap-1 font-medium text-gray-500 line-through">
+            <User className="w-4 h-4 text-gray-400" />
+            {staff?.name}
+          </span>
+          <span className="ml-auto text-xs px-2 py-1 bg-red-100 text-red-700 rounded-md font-medium">Unassigned</span>
+        </div>
+      );
+
+      setWorkLog(prev => [{ id: Math.random().toString(), message: logEntry, time: new Date().toLocaleTimeString() }, ...prev]);
+      await fetchData();
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
   const handleGenerateTimetable = async () => {
     try {
-      // Find all staff involved in this division's session assignments
-      const involvedStaffIds = [...new Set(sessionAssignments.map(a => a.staffId))];
+      // Filter out OE assignments in the departmental scheduler as they are managed via OEScheduler.tsx
+      const filteredAssignments = sessionAssignments.filter(a => {
+        const sub = subjects.find(s => s.id === a.subjectId);
+        const isOE = sub && (sub.name.toLowerCase() === 'oe' || sub.name.toLowerCase().includes('open elective') || sub.type === 'OE');
+        return !isOE;
+      });
+
+      // Find all staff involved in the filtered assignments
+      const involvedStaffIds = [...new Set(filteredAssignments.map(a => a.staffId))];
       // Fetch global timetable boundaries
       const globalBlocks = await api.getGlobalTimetables(involvedStaffIds);
 
-      const schedule = generateTimetable(subjects, staffList, sessionAssignments as Assignment[], globalBlocks);
+      const schedule = generateTimetable(subjects, staffList, filteredAssignments as Assignment[], globalBlocks);
 
       if (schedule.length === 0 && subjects.length > 0 && sessionAssignments.length > 0) {
         alert("Could not generate schedule! Please check for staff capacity or overlapping global constraints.");
@@ -134,7 +191,7 @@ export default function ClassScheduler() {
     if (timetable.length === 0) return;
     setIsSaving(true);
     try {
-      await api.saveTimetable(timetable);
+      await api.saveTimetable(timetable, selectedSection);
       alert('Timetable saved successfully to Database!');
     } catch (err: any) {
       alert('Error saving timetable: ' + err.message);
@@ -289,7 +346,32 @@ export default function ClassScheduler() {
           <h1 className="text-xl font-bold text-gray-900">Class Scheduler</h1>
           <div className="text-sm text-gray-500 mt-1 flex gap-2">
             <span className="bg-gray-50 px-2 py-0.5 rounded font-medium border border-gray-200">Reg: {selectedRegulation}</span>
-            <span className="bg-gray-50 px-2 py-0.5 rounded font-medium border border-gray-200 truncate max-w-[150px]">{activeDepartmentName} - Sec {selectedSection}</span>
+            <span className="bg-gray-50 px-2 py-0.5 rounded font-medium border border-gray-200 truncate max-w-[150px]">{activeDepartmentName}</span>
+            <span className="bg-gray-50 px-2 py-0.5 rounded font-medium border border-gray-200 flex items-center gap-1">
+              Sec:
+              <select 
+                value={selectedSection} 
+                onChange={async (e) => {
+                  const newSec = e.target.value;
+                  setSelectedSection(newSec);
+                  try {
+                    const assignments = await api.getAssignments(newSec);
+                    const subjectIds = subjects.map(s => s.id);
+                    setSessionAssignments(assignments.filter(a => subjectIds.includes(a.subjectId)));
+                    setTimetable([]);
+                    setWorkLog([]);
+                    setActiveSubjectId(null);
+                  } catch (err: any) {
+                    alert("Error switching section: " + err.message);
+                  }
+                }}
+                className="bg-transparent outline-none font-bold text-gray-700 cursor-pointer"
+              >
+                <option value="A">A</option>
+                <option value="B">B</option>
+                <option value="C">C</option>
+              </select>
+            </span>
             <span className="bg-gray-50 px-2 py-0.5 rounded font-medium border border-gray-200">Year {selectedYear}</span>
             <span className="bg-gray-50 px-2 py-0.5 rounded font-medium border border-gray-200">Sem {selectedSemester}</span>
           </div>
@@ -358,11 +440,15 @@ export default function ClassScheduler() {
                       return (
                         <div
                           key={sub.id}
-                          onClick={() => setActiveSubjectId(isSelected ? null : sub.id)}
-                          className={`p-3.5 rounded-xl border-2 transition-all cursor-pointer relative overflow-hidden
+                          onClick={() => {
+                            const isOE = sub.name.toLowerCase() === 'oe' || sub.name.toLowerCase().includes('open elective') || sub.type === 'OE';
+                            if (!isOE) setActiveSubjectId(isSelected ? null : sub.id);
+                          }}
+                          className={`p-3.5 rounded-xl border-2 transition-all relative overflow-hidden
                             ${isSelected ? 'border-primary-500 bg-primary-50 shadow-sm ring-2 ring-primary-500/20' :
                               isAssigned ? 'border-emerald-200 bg-emerald-50/30 hover:border-emerald-300' :
-                                'border-gray-200 hover:border-primary-300 bg-white hover:shadow-sm'}`}
+                                'border-gray-200 hover:border-primary-300 bg-white hover:shadow-sm'}
+                            ${(sub.name.toLowerCase() === 'oe' || sub.name.toLowerCase().includes('open elective') || sub.type === 'OE') ? 'cursor-default border-dashed opacity-80' : 'cursor-pointer'}`}
                         >
                           <div className="flex justify-between items-start">
                             <span className="text-xs font-mono text-gray-700 font-bold bg-primary-100/50 px-1.5 py-0.5 rounded">{sub.id}</span>
@@ -390,10 +476,30 @@ export default function ClassScheduler() {
                                 </div>
                               )}
                             </span>
-                            {isAssigned && (
-                              <span className="flex items-center text-xs font-medium text-emerald-600 bg-emerald-100 px-2 py-1 rounded-md ml-auto">
-                                <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Assigned
-                              </span>
+                            {isAssigned && !(sub.name.toLowerCase() === 'oe' || sub.name.toLowerCase().includes('open elective') || sub.type === 'OE') && (
+                              <div className="flex flex-col gap-1.5 ml-auto">
+                                <span className="flex items-center text-xs font-medium text-emerald-600 bg-emerald-100 px-2 py-1 rounded-md">
+                                  <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Assigned
+                                </span>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const assignment = sessionAssignments.find(a => a.subjectId === sub.id);
+                                    if (assignment) handleUnassignStaff(sub.id, assignment.staffId);
+                                  }}
+                                  className="text-[10px] text-red-500 hover:text-red-700 font-bold underline cursor-pointer"
+                                >
+                                  Unassign
+                                </button>
+                              </div>
+                            )}
+                            {(sub.name.toLowerCase() === 'oe' || sub.name.toLowerCase().includes('open elective') || sub.type === 'OE') && (
+                              <div className="flex flex-col gap-1 ml-auto text-right">
+                                <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-100">
+                                  Rigid Slots
+                                </span>
+                                <span className="text-[8px] text-gray-400 italic">Managed in OE Scheduler</span>
+                              </div>
                             )}
                           </div>
                         </div>

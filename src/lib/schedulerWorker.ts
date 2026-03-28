@@ -35,9 +35,10 @@ export function generateTimetable(
   const subjectMap = new Map<string, Subject>();
   subjects.forEach(s => {
     subjectMap.set(s.id, s);
-    if (subjectToStaff.has(s.id) || s.type === 'Common') {
+    const isOE = s.type === 'OE' || s.name.toLowerCase() === 'oe' || s.name.toLowerCase().includes('open elective');
+    if (subjectToStaff.has(s.id) || s.type === 'Common' || isOE) {
       remainingHours.set(s.id, s.hours);
-      // Give common subjects a dummy staff if not assigned
+      // Give common/OE subjects a dummy staff if not assigned
       if (!subjectToStaff.has(s.id)) {
         subjectToStaff.set(s.id, 'NO-STAFF-COMMON');
       }
@@ -116,7 +117,36 @@ export function generateTimetable(
     if (isOE) sectionOEWeeklyHours.current += 1;
   };
 
-  // 1. Schedule Labs (Need 4 contiguous hours, strictly one day)
+  // Pass 0: Schedule Open Elective (OE) Rigidly (Mon P1, Tue P1, Fri P1, Sat P1-2)
+  // This must happen first so all other subjects avoid these slots.
+  const oeSlots = [
+    { day: 'Monday', time: 0 },
+    { day: 'Tuesday', time: 0 },
+    { day: 'Friday', time: 0 },
+    { day: 'Saturday', time: 0 },
+    { day: 'Saturday', time: 1 },
+  ];
+
+  for (const [subId] of Array.from(remainingHours.entries())) {
+    const sub = subjectMap.get(subId);
+    const isOE = sub && (sub.name.toLowerCase() === 'oe' || sub.name.toLowerCase().includes('open elective') || sub.type === 'OE');
+    if (!isOE) continue;
+
+    // OE subjects might not have staff assigned in the departmental scheduler
+    const staffId = subjectToStaff.get(subId) || 'NO-STAFF-COMMON';
+
+    for (const slot of oeSlots) {
+      if (remainingHours.get(subId)! <= 0) break;
+      if (isTimeAvailable(subId, staffId, slot.day, slot.time)) {
+        markTime(subId, staffId, slot.day, slot.time);
+      } else {
+        // If OE fails to schedule even with NO-STAFF-COMMON, it means the slot is blocked by a global block or another common subject.
+        throw new Error(`Open Elective (OE) conflict! The slot ${slot.day} Period ${slot.time + 1} is required for OE but is unavailable. Check for overlapping departmental schedules or global staff blocks.`);
+      }
+    }
+  }
+
+  // Pass 1: Schedule Labs (Need 4 contiguous hours, strictly one day)
   for (const [subId] of Array.from(remainingHours.entries())) {
     const sub = subjectMap.get(subId);
     if (!sub || (sub.type !== 'Lab' && sub.type !== 'Practical')) continue;

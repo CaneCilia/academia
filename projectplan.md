@@ -149,3 +149,42 @@ There is an issue with fetching staff data, as it is not working correctly. Anot
 The constraint logic for timetable generation should instead focus on avoiding time conflicts rather than blocking assignments based on course names. A staff member can handle the same course for multiple classes, but they must not be assigned to two different classes at the same time.
 
 For example, if a staff member named “Arc” is assigned to Data Structures on Monday during the 3rd hour, the system should prevent assigning the same staff member to any other class during that same time slot. In such cases, a warning should be triggered indicating that the staff member is already allocated at that time.
+
+
+
+Timetable Generation Constraints:
+
+The timetable should follow a maximum of 7 hours per day and 42 hours per week. However, the typical schedule is limited to 35 hours per week, with Saturdays occasionally treated as holidays.
+While adding common courses, users should have the flexibility to allocate up to 2 hours per week for each subject based on their preference.
+Laboratory courses must be scheduled as a continuous block of 4 hours on a single day and should not be split across multiple days, satisfying the total of 4 hours per week.
+Open Elective (OE) courses must be scheduled only within the first two hours of the day, with a maximum of 5 hours per week.
+Class hour constraints must be enforced in the backend based on course credits. Courses with 3 credits can have a maximum of 4 hours per week, while 4-credit courses can have up to 5 hours per week. Courses with 1 or 2 theory credits are limited to 1–2 hours per week. Laboratory courses must follow the fixed rule of 4 continuous hours per week on a single day.
+
+
+OE Scheduling Constraint
+
+A new page needs to be created for the Open Elective (OE) Class Scheduler.
+
+This page should function similarly to the existing Class Scheduler but must be dedicated exclusively to scheduling Open Elective subjects.
+
+The scheduling system should follow the same logic and structure as the current Class Scheduler page.
+
+The subject and staff details should be available on this page. Staff data is already loaded. The following OE subjects need to be included:
+
+U23ADS1003 – Software Engineering
+U23BM1002 – Basic Life Support
+U23BM1004 – Hospital Management
+U23CE1008 – Municipal Solid Waste Management
+U23CE1009 – Energy Efficiency and Green Building
+U23CS1010 – Cloud Computing
+U23EC1009 – Sensors and Smart Structures Technologies
+U23EE1013 – Energy Conservation and Auditing
+U23EE1021 – Innovation, IPR and Entrepreneurship Development
+U23FT1001 – Fundamentals of Fashion Design
+U23IT1002 – Introduction to Database Technology
+U23MC1008 – Fundamentals of Robotics
+U23MC1009 – Smart Automation
+
+All faculty members should be listed and available for selection.
+
+This scheduler should allow the user to select and schedule an OE subject, and once scheduled, it must automatically update the corresponding Staff Timetable.

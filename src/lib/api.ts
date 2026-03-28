@@ -158,11 +158,31 @@ export const api = {
       { id: 'COMMON-APT', name: 'Aptitude', type: 'Common', hours: 2, credits: 0, weekly_hours: 2, l: 0, t: 0, p: 0, j: 0, year: 1, semester: semesterFilter || 1 },
     ];
 
+    if (semesterFilter === 6 || semesterFilter === 7) {
+      const exists = processed.some(s => s.name.toLowerCase() === 'oe' || s.name.toLowerCase().includes('open elective'));
+      if (!exists) {
+        commonSubjects.push({ 
+          id: 'COMMON-OE', 
+          name: 'OPEN ELECTIVE', 
+          type: 'OE', 
+          hours: 5, 
+          credits: 3, 
+          weekly_hours: 5, 
+          l: 3, t: 0, p: 0, j: 0, 
+          year: Math.ceil(semesterFilter / 2), 
+          semester: semesterFilter 
+        });
+      }
+    }
+
     return [...processed, ...commonSubjects];
   },
 
-  async getAssignments() {
-    const { data, error } = await supabase.from('course_assignments').select('*');
+  async getAssignments(section?: string) {
+    let query = supabase.from('course_assignments').select('*');
+    if (section) query = query.eq('section', section);
+    
+    const { data, error } = await query;
     if (error) throw new Error(error.message);
     
     return (data || []).map(a => ({
@@ -171,16 +191,25 @@ export const api = {
     }));
   },
 
-  async assignStaff(subjectId: string, staffId: string) {
-    // First let's check current constraints (In a robust app, a Postgres RPC function or Trigger is better, but this works)
-    const [staffRes, subjectRes] = await Promise.all([
-      supabase.from('staff').select('*').eq('id', staffId).single(),
-      supabase.from('courses').select('*').eq('id', subjectId).single()
-    ]);
+  async assignStaff(subjectId: string, staffId: string, section: string = 'A') {
+    const isVirtual = subjectId.startsWith('COMMON-');
+    
+    // First let's check current constraints
+    const staffRes = await supabase.from('staff').select('*').eq('id', staffId).single();
+    let subject: any = null;
+
+    if (isVirtual) {
+      // Create a dummy subject object for common/virtual subjects
+      subject = { id: subjectId, contact_hours: 1 };
+      if (subjectId === 'COMMON-OE') subject.contact_hours = 5;
+      else if (subjectId === 'COMMON-SOFT' || subjectId === 'COMMON-APT') subject.contact_hours = 2;
+    } else {
+      const subjectRes = await supabase.from('courses').select('*').eq('id', subjectId).single();
+      if (subjectRes.error) throw new Error('Subject not found in Database');
+      subject = subjectRes.data;
+    }
 
     const staff = staffRes.data;
-    const subject = subjectRes.data;
-
     if (!staff || !subject) throw new Error('Invalid subject or staff retrieved from Database');
 
     const subjectHours = subject.contact_hours || 3;
@@ -192,18 +221,20 @@ export const api = {
       throw new Error(`Cannot assign. Workload exceeds 30 hours.`);
     }
 
-    // Insert Assignment
-    const { error: assignError } = await supabase.from('course_assignments').insert([{
-      course_id: subjectId,
-      staff_id: staffId
-    }]);
+    // Insert Assignment (Only for real subjects in DB)
+    if (!isVirtual) {
+      const { error: assignError } = await supabase.from('course_assignments').insert([{
+        course_id: subjectId,
+        staff_id: staffId,
+        section: section
+      }]);
 
-    if (assignError) {
-      // If it exists, it means we already assigned this staff to this course globally before. This is completely fine and valid for division-level reuse!
-      if (assignError.code === '23505') {
-        return true; 
+      if (assignError) {
+        // If it exists, it means we already assigned this staff to this course globally before.
+        if (assignError.code !== '23505') {
+           throw new Error(assignError.message);
+        }
       }
-      throw new Error(assignError.message);
     }
 
     // Update Staff Metrics
@@ -218,17 +249,64 @@ export const api = {
     return true;
   },
 
-  async saveTimetable(schedule: any[]) {
-    // schedule array contains { subjectId, staffId, day, timeIndex }
-    const formattedData = schedule.map(slot => ({
-      course_id: slot.subjectId,
-      staff_id: slot.staffId,
-      day_of_week: slot.day,
-      time_slot: slot.timeIndex
-    }));
+  async unassignStaff(subjectId: string, staffId: string, section: string = 'A') {
+    const isVirtual = subjectId.startsWith('COMMON-');
+    
+    // Get staff details to update metrics
+    const staffRes = await supabase.from('staff').select('*').eq('id', staffId).single();
+    const staff = staffRes.data;
+    if (!staff) throw new Error('Staff not found');
 
-    // Before saving a newly generated one, we should probably delete the old one for these specific courses/divisions
-    // But for now, we will just upsert or insert
+    // Get subject hours
+    let subjectHours = 3;
+    if (isVirtual) {
+      subjectHours = 1;
+      if (subjectId === 'COMMON-OE') subjectHours = 5;
+      else if (subjectId === 'COMMON-SOFT' || subjectId === 'COMMON-APT') subjectHours = 2;
+    } else {
+      const subjectRes = await supabase.from('courses').select('*').eq('id', subjectId).single();
+      if (subjectRes.data) subjectHours = subjectRes.data.contact_hours || 3;
+    }
+
+    if (!isVirtual) {
+      let query = supabase.from('course_assignments')
+        .delete()
+        .eq('course_id', subjectId)
+        .eq('staff_id', staffId);
+        
+      if (section) query = query.eq('section', section);
+        
+      const { error: deleteError } = await query;
+      
+      if (deleteError) throw new Error(deleteError.message);
+    }
+
+    // Update Staff Metrics
+    const newCoursesAssigned = Math.max(0, (staff.courses_assigned || 0) - 1);
+    const newHours = Math.max(0, (staff.hours || 0) - subjectHours);
+    
+    await supabase.from('staff').update({
+      courses_assigned: newCoursesAssigned,
+      hours: newHours
+    }).eq('id', staffId);
+
+    return true;
+  },
+
+  async saveTimetable(schedule: any[], section: string = 'A') {
+    // schedule array contains { subjectId, staffId, day, timeIndex }
+    const formattedData = schedule
+      .filter(slot => !slot.subjectId.startsWith('COMMON-'))
+      .map(slot => ({
+        course_id: slot.subjectId,
+        staff_id: slot.staffId,
+        day_of_week: slot.day,
+        time_slot: slot.timeIndex,
+        section: section
+      }));
+
+    if (formattedData.length === 0) return true;
+
     const { error } = await supabase.from('timetables').insert(formattedData);
     if (error) throw error;
     return true;

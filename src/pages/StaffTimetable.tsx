@@ -161,8 +161,11 @@ export default function StaffTimetable() {
                            {slot ? (
                               <div className={`w-full h-full p-2.5 rounded-lg border flex flex-col justify-center items-center shadow-sm relative ${statusColor} ${borderStyle} transition-all`}>
                                  <div className={`absolute top-2 right-2 w-2 h-2 rounded-full ${dotColor}`}></div>
-                                 <span className="font-bold text-gray-900 text-xs leading-tight mb-1.5">{slot.courses?.name || slot.course_id}</span>
-                                 <span className="text-[10px] font-bold text-gray-500 bg-white px-1.5 py-0.5 rounded border border-gray-200">{slot.courses?.type || 'Class'}</span>
+                                 <span className="font-bold text-gray-900 text-xs leading-tight text-center mb-1">{slot.courses?.name || slot.course_id}</span>
+                                 <div className="flex flex-wrap justify-center gap-1 mt-1">
+                                    <span className="text-[10px] font-bold text-gray-500 bg-white px-1.5 py-0.5 rounded border border-gray-200">{slot.courses?.type || 'Class'}</span>
+                                    {slot.section && <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100">Sec {slot.section}</span>}
+                                 </div>
                               </div>
                            ) : (
                               <div className="w-full h-full flex flex-col justify-center items-center opacity-0 hover:opacity-100 transition-opacity text-gray-300">

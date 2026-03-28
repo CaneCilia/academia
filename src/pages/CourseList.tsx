@@ -22,8 +22,8 @@ export default function CourseList() {
     loadCourses();
   }, []);
 
-  const filteredCourses = courses.filter(s => 
-    s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+  const filteredCourses = courses.filter(s =>
+    s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     s.id.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
@@ -38,9 +38,9 @@ export default function CourseList() {
           <p className="text-gray-500 mt-1">Browse all available subjects tailored to specific regulations.</p>
         </div>
         <div className="relative w-full md:w-72">
-          <input 
-            type="text" 
-            placeholder="Search by course code or name..." 
+          <input
+            type="text"
+            placeholder="Search by course code or name..."
             className="w-full pl-10 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
