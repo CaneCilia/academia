@@ -6,6 +6,7 @@ import StaffList from './pages/StaffList';
 import CourseList from './pages/CourseList';
 import StaffTimetable from './pages/StaffTimetable';
 import OEScheduler from './pages/OEScheduler';
+import ClassTimetableView from './pages/ClassTimetableView';
 
 function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
@@ -46,6 +47,9 @@ function Layout({ children }: { children: React.ReactNode }) {
               </Link>
               <Link to="/admin/staff" className={navItemClass('/admin/staff')}>
                 Staff
+              </Link>
+              <Link to="/admin/timetables" className={navItemClass('/admin/timetables')}>
+                Class Timetables
               </Link>
               <Link to="/admin/oe-scheduler" className={navItemClass('/admin/oe-scheduler')}>
                 OE Scheduler
@@ -125,6 +129,14 @@ function App() {
           element={
             <Layout>
               <OEScheduler />
+            </Layout>
+          } 
+        />
+        <Route 
+          path="/admin/timetables" 
+          element={
+            <Layout>
+              <ClassTimetableView />
             </Layout>
           } 
         />

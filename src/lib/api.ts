@@ -296,7 +296,7 @@ export const api = {
   async saveTimetable(schedule: any[], section: string = 'A') {
     // schedule array contains { subjectId, staffId, day, timeIndex }
     const formattedData = schedule
-      .filter(slot => !slot.subjectId.startsWith('COMMON-'))
+      .filter(slot => !slot.subjectId.startsWith('COMMON-') && slot.staffId !== 'NO-STAFF-COMMON')
       .map(slot => ({
         course_id: slot.subjectId,
         staff_id: slot.staffId,
@@ -323,6 +323,93 @@ export const api = {
       day: slot.day_of_week,
       timeIndex: slot.time_slot
     }));
+  },
+
+  async getRecentActivity(limit: number = 5) {
+    const { data, error } = await supabase
+      .from('course_assignments')
+      .select('*, courses(name), staff(name)')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+      
+    if (error) {
+        // Fallback if joined tables fail
+        const fallback = await supabase.from('course_assignments').select('*').order('created_at', { ascending: false }).limit(limit);
+        if (fallback.error) throw new Error(fallback.error.message);
+        return fallback.data.map(a => ({
+           id: a.id,
+           courseName: a.course_id,
+           staffName: a.staff_id,
+           section: a.section || 'A',
+           time: new Date(a.created_at).toLocaleString()
+        }));
+    }
+    
+    return (data || []).map(a => ({
+      id: a.id,
+      // Handle the case where the relation returns an array or object
+      courseName: (Array.isArray(a.courses) ? a.courses[0]?.name : a.courses?.name) || a.course_id,
+      staffName: (Array.isArray(a.staff) ? a.staff[0]?.name : a.staff?.name) || 'Staff',
+      section: a.section || 'A',
+      time: new Date(a.created_at).toLocaleString()
+    }));
+  },
+
+  async getClassTimetables(departmentId: string, year: number, semester: number, section: string) {
+    const coursesRes = await supabase.from('courses').select('*')
+      .eq('department_id', departmentId)
+      .eq('year', year)
+      .eq('semester', semester);
+      
+    if (coursesRes.error) throw new Error(coursesRes.error.message);
+    
+    const courses = coursesRes.data || [];
+    if (semester === 6 || semester === 7) {
+      const oeRes = await supabase.from('courses').select('*').in('type', ['OE', 'Open Elective']).eq('semester', semester);
+      if (oeRes.data) courses.push(...oeRes.data);
+    }
+    
+    const courseIds = courses.map(c => c.id);
+    if (courseIds.length === 0) return [];
+    
+    const { data: timetables, error } = await supabase.from('timetables')
+      .select('*, staff(name)')
+      .in('course_id', courseIds)
+      .eq('section', section);
+      
+    if (error) {
+       // Fallback logic
+       const t2 = await supabase.from('timetables').select('*').in('course_id', courseIds).eq('section', section);
+       if (t2.error) throw new Error(t2.error.message);
+       
+       return t2.data.map(slot => {
+         const courseMatch = courses.find(c => c.id === slot.course_id);
+         return {
+           subjectId: slot.course_id,
+           courseName: courseMatch?.name || slot.course_id,
+           courseType: courseMatch?.type || 'Class',
+           staffId: slot.staff_id,
+           staffName: 'Staff',
+           day: slot.day_of_week,
+           timeIndex: slot.time_slot,
+           section: slot.section
+         };
+       });
+    }
+    
+    return (timetables || []).map(slot => {
+      const courseMatch = courses.find(c => c.id === slot.course_id);
+      return {
+        subjectId: slot.course_id,
+        courseName: courseMatch?.name || slot.course_id,
+        courseType: courseMatch?.type || 'Class',
+        staffId: slot.staff_id,
+        staffName: (Array.isArray(slot.staff) ? slot.staff[0]?.name : slot.staff?.name) || 'Staff',
+        day: slot.day_of_week,
+        timeIndex: slot.time_slot,
+        section: slot.section
+      };
+    });
   },
 
   async addStaff(staffData: { name: string, department_id: string, specialization: string }) {
