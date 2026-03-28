@@ -12,7 +12,7 @@ export interface ScheduledClass {
   timeIndex: number;
 }
 
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const HOURS_PER_DAY = 7; // e.g. 7 hours of classes per day
 
 // Processing is now handled entirely in the API later
@@ -24,7 +24,7 @@ export function generateTimetable(
   subjects: Subject[],
   staffList: Staff[],
   assignments: Assignment[],
-  globalBlocks: {staffId: string, day: string, timeIndex: number}[] = []
+  globalBlocks: {staffId: string, day: string, timeIndex: number, subjectId?: string}[] = []
 ): ScheduledClass[] {
   let schedule: ScheduledClass[] = [];
   
@@ -37,101 +37,181 @@ export function generateTimetable(
     subjectMap.set(s.id, s);
     if (subjectToStaff.has(s.id) || s.type === 'Common') {
       remainingHours.set(s.id, s.hours);
-      // Give common subjects a dummy staff if not assigned to avoid algorithmic crash
+      // Give common subjects a dummy staff if not assigned
       if (!subjectToStaff.has(s.id)) {
         subjectToStaff.set(s.id, 'NO-STAFF-COMMON');
       }
     }
   });
 
-  const staffBookings = new Map<string, Set<string>>();
-  staffList.forEach(s => staffBookings.set(s.id, new Set()));
-  staffBookings.set('NO-STAFF-COMMON', new Set());
+  // Track bookings with subject knowledge for back-to-back checks
+  const staffBookings = new Map<string, Map<string, string>>(); // staffId -> "day-time" -> subjectId
+  const staffDailyHours = new Map<string, Map<string, number>>(); // staffId -> day -> current hours
+  const staffHasLabOnDay = new Map<string, Set<string>>(); // staffId -> Set of days
+  const sectionOEWeeklyHours = { current: 0 };
 
-  // Pre-fill global bookings preventing cross-section overlaps!
+  const initializeStaff = (id: string) => {
+    if (!staffBookings.has(id)) staffBookings.set(id, new Map());
+    if (!staffDailyHours.has(id)) staffDailyHours.set(id, new Map());
+    if (!staffHasLabOnDay.has(id)) staffHasLabOnDay.set(id, new Set());
+  };
+
+  staffList.forEach(s => initializeStaff(s.id));
+  initializeStaff('NO-STAFF-COMMON');
+
+  // Pre-fill global blocks
   globalBlocks.forEach(block => {
-     let bookings = staffBookings.get(block.staffId);
-     if (!bookings) {
-        bookings = new Set();
-        staffBookings.set(block.staffId, bookings);
-     }
-     bookings.add(`${block.day}-${block.timeIndex}`);
+    initializeStaff(block.staffId);
+    staffBookings.get(block.staffId)!.set(`${block.day}-${block.timeIndex}`, block.subjectId || 'EXTERNAL-COURSE');
+    const currentDayHours = staffDailyHours.get(block.staffId)!.get(block.day) || 0;
+    staffDailyHours.get(block.staffId)!.set(block.day, currentDayHours + 1);
   });
 
-  const isTimeAvailable = (staffId: string, day: string, time: number) => {
-    return !(staffBookings.get(staffId)?.has(`${day}-${time}`));
+  const isTimeAvailable = (subId: string, staffId: string, day: string, time: number) => {
+    const sub = subjectMap.get(subId);
+    if (!sub) return false;
+
+    // 1. Basic Availability (Slot occupied by staff or already in current section schedule)
+    if (staffBookings.get(staffId)?.has(`${day}-${time}`)) return false;
+    if (schedule.some(s => s.day === day && s.timeIndex === time)) return false;
+
+    // 2. Staff Daily Load Limit
+    const currentDayHours = staffDailyHours.get(staffId)?.get(day) || 0;
+    const hasLab = staffHasLabOnDay.get(staffId)?.has(day);
+    const maxDayHours = hasLab ? 5 : HOURS_PER_DAY;
+    if (currentDayHours >= maxDayHours) return false;
+
+    // 3. No Back-to-Back for Staff
+    // Check previous and next slots. If they are booked by a DIFFERENT subject, prevent this assignment.
+    const prev = staffBookings.get(staffId)?.get(`${day}-${time - 1}`);
+    const next = staffBookings.get(staffId)?.get(`${day}-${time + 1}`);
+    if (prev && prev !== subId) return false;
+    if (next && next !== subId) return false;
+
+    // 4. OE Limits (Max 5 hours/week, only first 2 hours of day)
+    const isOE = sub.name.toLowerCase().includes('open elective') || sub.type === 'OE';
+    if (isOE) {
+      if (time >= 2) return false;
+      if (sectionOEWeeklyHours.current >= 5) return false;
+    }
+
+    return true;
   };
 
   const markTime = (subId: string, staffId: string, day: string, time: number) => {
+    const sub = subjectMap.get(subId);
     schedule.push({ subjectId: subId, staffId, day, timeIndex: time });
     remainingHours.set(subId, (remainingHours.get(subId) || 0) - 1);
-    staffBookings.get(staffId)?.add(`${day}-${time}`);
+    
+    staffBookings.get(staffId)!.set(`${day}-${time}`, subId);
+    
+    const dayHours = staffDailyHours.get(staffId)!.get(day) || 0;
+    staffDailyHours.get(staffId)!.set(day, dayHours + 1);
+
+    if (sub?.type === 'Lab' || sub?.type === 'Practical') {
+      staffHasLabOnDay.get(staffId)!.add(day);
+    }
+    
+    const isOE = sub?.name.toLowerCase().includes('open elective') || sub?.type === 'OE';
+    if (isOE) sectionOEWeeklyHours.current += 1;
   };
 
-  // 1. Schedule Labs (Need 4 contiguous hours)
-  for (const [subId] of remainingHours.entries()) {
+  // 1. Schedule Labs (Need 4 contiguous hours, strictly one day)
+  for (const [subId] of Array.from(remainingHours.entries())) {
     const sub = subjectMap.get(subId);
     if (!sub || (sub.type !== 'Lab' && sub.type !== 'Practical')) continue;
     const staffId = subjectToStaff.get(subId);
     if (!staffId) continue;
     
-    // Attempt to schedule 4 blocks contiguously
-    while(remainingHours.get(subId)! > 0) {
-      const blocksNeeded = Math.min(4, remainingHours.get(subId)!);
-      let placed = false;
-      for (const day of DAYS) {
-        if (placed) break;
-        for (let timeIndex = 0; timeIndex <= HOURS_PER_DAY - blocksNeeded; timeIndex++) {
-           let canPlace = true;
-           for(let i=0; i<blocksNeeded; i++) {
-               if (!isTimeAvailable(staffId, day, timeIndex + i) || schedule.find(s => s.day === day && s.timeIndex === timeIndex + i)) {
-                   canPlace = false;
-                   break;
-               }
-           }
-           if (canPlace) {
-             for(let i=0; i<blocksNeeded; i++) {
-                 markTime(subId, staffId, day, timeIndex + i);
+    let placed = false;
+    const daysShuffled = [...DAYS].sort(() => Math.random() - 0.5);
+    
+    for (const day of daysShuffled) {
+      if (placed) break;
+      // Labs MUST be 4 continuous hours.
+      const blocksNeeded = 4; 
+      
+      for (let timeIndex = 0; timeIndex <= HOURS_PER_DAY - blocksNeeded; timeIndex++) {
+         let canPlace = true;
+         for (let i = 0; i < blocksNeeded; i++) {
+             // For lab blocks, we pass the subId to allow internal "back-to-back"
+             if (!isTimeAvailable(subId, staffId, day, timeIndex + i)) {
+                 canPlace = false;
+                 break;
              }
-             placed = true;
-             break;
+         }
+         
+         if (canPlace) {
+           for (let i = 0; i < blocksNeeded; i++) {
+               markTime(subId, staffId, day, timeIndex + i);
            }
-        }
+           placed = true;
+           break;
+         }
       }
-      if (!placed) {
-          throw new Error(`Cannot fit 4 contiguous hours for laboratory course: ${sub.name}. Staff may be busy.`); 
-      }
+    }
+    
+    if (!placed) {
+        throw new Error(`Cannot fit 4 continuous hours for laboratory: ${sub.name}. Staff ${staffId} may have back-to-back conflicts or exceeded daily load (5h on lab days).`); 
     }
   }
 
-  // 2. Schedule Remaining Subjects (Theory, Common, OE)
-  DAYS.forEach(day => {
+  // 2. Theory Pass: Enforce 1-hour/day spread where possible
+  const daysLoop = [...DAYS];
+  daysLoop.forEach(day => {
     for (let timeIndex = 0; timeIndex < HOURS_PER_DAY; timeIndex++) {
-      if (schedule.some(s => s.day === day && s.timeIndex === timeIndex)) continue; // Slot occupied by this division
+      if (schedule.some(s => s.day === day && s.timeIndex === timeIndex)) continue; 
       
-      for (const [subId, hoursLeft] of remainingHours.entries()) {
-        if (hoursLeft <= 0) continue;
-        
+      const subjectsToSchedule = Array.from(remainingHours.entries())
+          .filter(([_, h]) => h > 0)
+          .sort(() => Math.random() - 0.5);
+
+      for (const [subId] of subjectsToSchedule) {
         const sub = subjectMap.get(subId);
-        
-        // Skip Labs completely from greedy loop to prevent ANY splitting!
         if (sub && (sub.type === 'Lab' || sub.type === 'Practical')) continue;
 
-        // OE Constraint: can only be set in the first two slots (index 0 and 1)
-        if (sub && (sub.name.toLowerCase().includes('open elective') || sub.type === 'OE')) {
-          if (timeIndex >= 2) continue; 
-        }
-
         const staffId = subjectToStaff.get(subId);
-        if (!staffId) continue;
+        if (!staffId || !isTimeAvailable(subId, staffId, day, timeIndex)) continue;
 
-        if (!isTimeAvailable(staffId, day, timeIndex)) continue;
+        // Enforce 1 hour per day spread initially
+        if (schedule.some(s => s.subjectId === subId && s.day === day)) continue;
 
         markTime(subId, staffId, day, timeIndex);
-        break; // Division slot filled
+        break; 
       }
     }
   });
+
+  // 3. Second Pass: Fill any remaining holes
+  if (Array.from(remainingHours.values()).some(h => h > 0)) {
+    DAYS.forEach(day => {
+      for (let timeIndex = 0; timeIndex < HOURS_PER_DAY; timeIndex++) {
+        if (schedule.some(s => s.day === day && s.timeIndex === timeIndex)) continue;
+        
+        const subjectsToSchedule = Array.from(remainingHours.entries())
+            .filter(([_, h]) => h > 0)
+            .sort(() => Math.random() - 0.5);
+
+        for (const [subId] of subjectsToSchedule) {
+          const sub = subjectMap.get(subId);
+          if (sub && (sub.type === 'Lab' || sub.type === 'Practical')) continue;
+          
+          const staffId = subjectToStaff.get(subId);
+          if (!staffId || !isTimeAvailable(subId, staffId, day, timeIndex)) continue;
+
+          markTime(subId, staffId, day, timeIndex);
+          break;
+        }
+      }
+    });
+  }
+
+  // Final validation: check if all hours were placed
+  const unplaced = Array.from(remainingHours.entries()).filter(([_, h]) => h > 0);
+  if (unplaced.length > 0) {
+    const names = unplaced.map(([id]) => subjectMap.get(id)?.name).join(', ');
+    throw new Error(`Could not complete schedule. Unplaced subjects: ${names}. Check for staff availability or overlapping constraints.`);
+  }
 
   return schedule;
 }

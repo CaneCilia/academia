@@ -29,7 +29,7 @@ export default function StaffTimetable() {
     loadData();
   }, [staffId]);
 
-  const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+  const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   
   // Real-time logic mockup
   const currentDayIndex = new Date().getDay() - 1; // 0 for Monday

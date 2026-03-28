@@ -110,12 +110,13 @@ export default function ClassScheduler() {
       const schedule = generateTimetable(subjects, staffList, sessionAssignments as Assignment[], globalBlocks);
 
       if (schedule.length === 0 && subjects.length > 0 && sessionAssignments.length > 0) {
-        alert("Could not generate schedule! Staff may be fully booked in other sections.");
+        alert("Could not generate schedule! Please check for staff capacity or overlapping global constraints.");
       }
 
       setTimetable(schedule);
     } catch (err: any) {
-      alert("Error generating timetable: " + err.message);
+      // Provide detailed error from the worker
+      alert("Scheduling Constraint Violated: " + err.message);
     }
   };
 
@@ -179,7 +180,7 @@ export default function ClassScheduler() {
     s.specialization.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+  const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
   const handleStartScheduling = () => {
     if (!selectedDept) {
