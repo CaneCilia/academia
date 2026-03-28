@@ -1,73 +1,103 @@
-# React + TypeScript + Vite
+# Academia — Faculty Timetable Management System
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A web-based academic timetable scheduling system built with **React + Vite + Supabase**.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Prerequisites
 
-## React Compiler
+- [Node.js](https://nodejs.org/) v18 or higher
+- npm v9 or higher
+- A [Supabase](https://supabase.com/) project with the required schema
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the ESLint configuration
+## Setup
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+### 1. Clone the Repository
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+git clone https://github.com/CaneCilia/academia.git
+cd academia
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+### 2. Install Dependencies
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+```bash
+npm install
+```
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### 3. Configure Environment Variables
+
+Create a `.env.local` file in the project root:
+
+```env
+VITE_SUPABASE_URL=https://your-project-id.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key-here
+```
+
+> Get these values from your Supabase project → **Settings → API**.
+
+### 4. Run the Development Server
+
+```bash
+npm run dev
+```
+
+The app will be available at **http://localhost:5173**
+
+---
+
+## Supabase Database Schema
+
+Make sure the following tables exist in your Supabase project:
+
+| Table               | Key Columns                                                                 |
+|---------------------|-----------------------------------------------------------------------------|
+| `departments`       | `id`, `name`                                                                |
+| `staff`             | `id`, `name`, `department_id`, `specialization`, `hours`, `courses_assigned` |
+| `courses`           | `id`, `name`, `department_id`, `type`, `semester`, `year`, `credits`, `weekly_hours` |
+| `course_assignments`| `id`, `course_id`, `staff_id`, `section`, `created_at`                     |
+| `timetables`        | `id`, `course_id`, `staff_id`, `day_of_week`, `time_slot`, `section`       |
+
+---
+
+## Available Scripts
+
+| Command         | Description                          |
+|-----------------|--------------------------------------|
+| `npm run dev`   | Start local development server       |
+| `npm run build` | Build for production                 |
+| `npm run lint`  | Run ESLint                           |
+| `npm run preview` | Preview the production build       |
+
+---
+
+## Features
+
+- **Dashboard** — Overview with recent staff assignment activity
+- **Class Scheduler** — Generate AI-assisted timetables per section (A/B/C)
+- **OE Scheduler** — Assign staff to Open Elective subjects with rigid Monday/Wednesday/Friday/Saturday slots
+- **Staff Directory** — Browse all faculty with workload metrics
+- **Staff Timetable** — Individual weekly schedule per staff member
+- **Saved Class Timetables** — View saved schedules filtered by Department, Year, Semester, and Section
+- **Conflict Detection** — Prevents double-booking across sections and OE rigid slots
+
+---
+
+## Project Structure
+
+```
+src/
+├── lib/
+│   ├── api.ts              # Supabase API calls
+│   └── schedulerWorker.ts  # AI heuristic timetable engine
+├── pages/
+│   ├── Dashboard.tsx
+│   ├── ClassScheduler.tsx
+│   ├── OEScheduler.tsx
+│   ├── StaffDirectory.tsx
+│   ├── StaffTimetable.tsx
+│   └── ClassTimetableView.tsx
+└── App.tsx                 # Routing
 ```

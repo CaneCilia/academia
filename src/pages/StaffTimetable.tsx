@@ -119,20 +119,22 @@ export default function StaffTimetable() {
                <table className="w-full text-sm text-left min-w-[700px]">
                <thead className="text-xs text-gray-500 uppercase bg-gray-50 border-b border-gray-200">
                   <tr>
-                     <th className="px-4 py-3 border-r border-gray-200 w-24 text-center font-bold">Time</th>
-                     {DAYS.map(day => (
-                     <th key={day} className="px-4 py-3 border-r border-gray-200 text-center font-bold w-1/5">{day}</th>
+                     <th className="px-4 py-3 border-r border-gray-200 w-24 text-center font-bold">Day / Time</th>
+                     {Array.from({ length: 7 }).map((_, timeIndex) => (
+                       <th key={timeIndex} className="px-4 py-3 border-r border-gray-200 text-center font-bold w-[12%]">
+                          Period {timeIndex + 1}
+                          <div className="text-[10px] font-normal text-gray-400 mt-0.5">{9 + timeIndex}:00 - {10 + timeIndex}:00</div>
+                       </th>
                      ))}
                   </tr>
                </thead>
                <tbody>
-                  {Array.from({ length: 7 }).map((_, timeIndex) => (
-                     <tr key={timeIndex} className="bg-white border-b border-gray-200 hover:bg-gray-50/50 transition-colors">
-                     <td className="px-4 py-4 font-bold text-gray-500 bg-gray-50 border-r border-gray-200 text-center text-xs">
-                        Period {timeIndex + 1}
-                        <div className="text-[10px] font-normal text-gray-400 mt-0.5">{9 + timeIndex}:00 - {10 + timeIndex}:00</div>
+                  {DAYS.map(day => (
+                     <tr key={day} className="bg-white border-b border-gray-200 hover:bg-gray-50/50 transition-colors">
+                     <td className="px-4 py-4 font-bold text-gray-700 bg-gray-50 border-r border-gray-200 text-center tracking-wider text-xs">
+                        {day.substring(0, 3)}
                      </td>
-                     {DAYS.map(day => {
+                     {Array.from({ length: 7 }).map((_, timeIndex) => {
                         const slot = timetable.find(t => t.day_of_week === day && t.time_slot === timeIndex);
                         const status = getPeriodStatus(day, timeIndex);
                         
@@ -157,11 +159,11 @@ export default function StaffTimetable() {
                         }
 
                         return (
-                           <td key={day} className="p-2 border-r border-gray-200 text-center relative h-24 align-top">
+                           <td key={timeIndex} className="p-2 border-r border-gray-200 text-center relative h-24 align-top">
                            {slot ? (
                               <div className={`w-full h-full p-2.5 rounded-lg border flex flex-col justify-center items-center shadow-sm relative ${statusColor} ${borderStyle} transition-all`}>
                                  <div className={`absolute top-2 right-2 w-2 h-2 rounded-full ${dotColor}`}></div>
-                                 <span className="font-bold text-gray-900 text-xs leading-tight text-center mb-1">{slot.courses?.name || slot.course_id}</span>
+                                 <span className="font-bold text-gray-900 text-xs leading-tight text-center mb-1 line-clamp-2">{slot.courses?.name || slot.course_id}</span>
                                  <div className="flex flex-wrap justify-center gap-1 mt-1">
                                     <span className="text-[10px] font-bold text-gray-500 bg-white px-1.5 py-0.5 rounded border border-gray-200">{slot.courses?.type || 'Class'}</span>
                                     {slot.section && <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100">Sec {slot.section}</span>}
