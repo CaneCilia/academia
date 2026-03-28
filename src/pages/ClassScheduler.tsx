@@ -62,6 +62,44 @@ export default function ClassScheduler() {
     setStaffList(sList);
     setSubjects(subList);
     setSessionAssignments(filteredAssignments);
+
+    // Try to load existing saved timetable for this class
+    try {
+      const existingTimetable = await api.getClassTimetables(selectedDept, selectedYear, selectedSemester, selectedSection);
+      if (existingTimetable.length > 0) {
+        let loadedTimetable = existingTimetable.map(t => ({
+          subjectId: t.subjectId,
+          staffId: t.staffId,
+          day: t.day,
+          timeIndex: t.timeIndex
+        }));
+
+        if (selectedSemester === 6 || selectedSemester === 7) {
+           const oeRigidSlots = [
+             { day: 'Monday', timeIndex: 0 },
+             { day: 'Wednesday', timeIndex: 0 },
+             { day: 'Friday', timeIndex: 0 },
+             { day: 'Saturday', timeIndex: 0 },
+             { day: 'Saturday', timeIndex: 1 }
+           ];
+           oeRigidSlots.forEach(slot => {
+             loadedTimetable.push({
+                subjectId: 'COMMON-OE',
+                staffId: 'NO-STAFF-COMMON',
+                day: slot.day,
+                timeIndex: slot.timeIndex
+             });
+           });
+        }
+        
+        setTimetable(loadedTimetable);
+      } else {
+        setTimetable([]);
+      }
+    } catch (err) {
+       console.info("No existing timetable loaded", err);
+       setTimetable([]);
+    }
   };
 
   useEffect(() => {

@@ -121,7 +121,7 @@ export function generateTimetable(
   // This must happen first so all other subjects avoid these slots.
   const oeSlots = [
     { day: 'Monday', time: 0 },
-    { day: 'Tuesday', time: 0 },
+    { day: 'Wednesday', time: 0 },
     { day: 'Friday', time: 0 },
     { day: 'Saturday', time: 0 },
     { day: 'Saturday', time: 1 },

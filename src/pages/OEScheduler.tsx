@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Search, User, CheckCircle2, AlertCircle, Calendar as CalendarIcon, Clock, Save, Download, RotateCcw } from 'lucide-react';
 import { api } from '../lib/api';
-import type { Subject, Staff, Assignment } from '../lib/api';
-import { generateTimetable } from '../lib/schedulerWorker';
+import type { Subject, Staff } from '../lib/api';
 import type { ScheduledClass } from '../lib/schedulerWorker';
 
 const OE_SUBJECT_LIST = [
@@ -72,6 +71,29 @@ export default function OEScheduler() {
       const existingAssignment = sessionAssignments.find(a => a.subjectId === activeSubjectId);
       const subject = subjects.find(s => s.id === activeSubjectId);
       const staff = staffList.find(s => s.id === staffId);
+
+      // Check for rigid OE slot conflicts before assigning
+      const staffTimetable = await api.getStaffTimetable(staffId);
+      const oeRigidSlots = [
+        { day: 'Monday', time: 0 },
+        { day: 'Wednesday', time: 0 },
+        { day: 'Friday', time: 0 },
+        { day: 'Saturday', time: 0 },
+        { day: 'Saturday', time: 1 }
+      ];
+
+      const conflicts = staffTimetable.filter(slot => 
+        oeRigidSlots.some(oe => oe.day === slot.day_of_week && oe.time === slot.time_slot)
+      );
+
+      if (conflicts.length > 0) {
+        const conflictDetails = conflicts.map(c => `- ${c.day_of_week} Period ${c.time_slot + 1}: ${c.courses?.name || c.course_id} (Sec ${c.section || 'A'})`).join('\n');
+        const proceed = window.confirm(`WARNING: ${staff?.name} already has classes scheduled during the rigid Open Elective slots:\n\n${conflictDetails}\n\nAssigning them to ${subject?.name} will cause a generated conflict. Do you want to proceed anyway?`);
+        if (!proceed) {
+          setActiveSubjectId(null);
+          return;
+        }
+      }
 
       if (existingAssignment) {
         await api.unassignStaff(activeSubjectId, existingAssignment.staffId);
@@ -143,10 +165,28 @@ export default function OEScheduler() {
 
   const handleGenerateTimetable = async () => {
     try {
-      const involvedStaffIds = [...new Set(sessionAssignments.map(a => a.staffId))];
-      const globalBlocks = await api.getGlobalTimetables(involvedStaffIds);
-      const schedule = generateTimetable(subjects, staffList, sessionAssignments as Assignment[], globalBlocks);
-      setTimetable(schedule);
+      // Create a direct mapping for OE subjects exactly to their rigid slots.
+      // OEs run strictly in parallel across the college, so there is no heuristic AI layout needed.
+      const oeSchedule: ScheduledClass[] = [];
+      const oeRigidSlots = [
+        { day: 'Monday', timeIndex: 0 },
+        { day: 'Wednesday', timeIndex: 0 },
+        { day: 'Friday', timeIndex: 0 },
+        { day: 'Saturday', timeIndex: 0 },
+        { day: 'Saturday', timeIndex: 1 }
+      ];
+
+      for (const assignment of sessionAssignments) {
+        for (const slot of oeRigidSlots) {
+          oeSchedule.push({
+            subjectId: assignment.subjectId,
+            staffId: assignment.staffId,
+            day: slot.day,
+            timeIndex: slot.timeIndex
+          });
+        }
+      }
+      setTimetable(oeSchedule);
     } catch (err: any) {
       alert("Scheduling Constraint Violated: " + err.message);
     }
@@ -347,7 +387,7 @@ export default function OEScheduler() {
           </div>
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
             {filteredStaff.map(staff => {
-              const maxedOut = staff.coursesAssigned >= 10 || staff.hours >= 30;
+              const maxedOut = staff.courses_assigned >= 10 || staff.hours >= 30;
               return (
                 <div
                   key={staff.id}
@@ -366,7 +406,7 @@ export default function OEScheduler() {
                   </div>
                   <div className="mt-2 flex gap-2 text-[10px]">
                     <span className="bg-gray-50 px-1.5 py-0.5 rounded border border-gray-100">Load: {staff.hours}h</span>
-                    <span className="bg-gray-50 px-1.5 py-0.5 rounded border border-gray-100">Courses: {staff.coursesAssigned}</span>
+                    <span className="bg-gray-50 px-1.5 py-0.5 rounded border border-gray-100">Courses: {staff.courses_assigned}</span>
                   </div>
                 </div>
               );

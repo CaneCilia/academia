@@ -143,25 +143,41 @@ export default function ClassTimetableView() {
                     {DAYS.map(day => (
                       <tr key={day} className="hover:bg-gray-50/50">
                         <td className="px-4 py-3 border font-medium bg-gray-50/80 text-gray-700">{day}</td>
-                        {Array.from({ length: 7 }).map((_, timeIndex) => {
-                          const slots = timetable.filter(t => t.day === day && t.timeIndex === timeIndex);
-                          return (
-                            <td key={timeIndex} className="p-2 border text-center h-[72px] align-middle">
-                              {slots.length > 0 ? (
-                                <div className="flex flex-col gap-1 w-full h-full">
-                                  {slots.map((t, idx) => (
-                                    <div key={idx} className="bg-blue-50 border border-blue-100 rounded p-1.5 flex flex-col h-full justify-center" title={t.courseName}>
-                                      <span className="font-bold text-[11px] text-blue-900 leading-tight block truncate max-w-[120px] mx-auto">{t.courseName}</span>
-                                      <span className="text-[9px] text-blue-600 font-medium block truncate max-w-[120px] mx-auto">{t.staffName}</span>
-                                    </div>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="text-gray-300">-</span>
-                              )}
-                            </td>
-                          );
-                        })}
+                          {Array.from({ length: 7 }).map((_, timeIndex) => {
+                            const slots = timetable.filter(t => t.day === day && t.timeIndex === timeIndex);
+                            
+                            // Inject OE generic block if sem 6/7 and rigid slot
+                            const isOESem = selectedSemester === '6' || selectedSemester === '7';
+                            const isOESlot = isOESem && (
+                              (day === 'Monday' && timeIndex === 0) ||
+                              (day === 'Wednesday' && timeIndex === 0) ||
+                              (day === 'Friday' && timeIndex === 0) ||
+                              (day === 'Saturday' && timeIndex === 0) ||
+                              (day === 'Saturday' && timeIndex === 1)
+                            );
+
+                            return (
+                              <td key={timeIndex} className="p-2 border text-center h-[72px] align-middle">
+                                {slots.length > 0 ? (
+                                  <div className="flex flex-col gap-1 w-full h-full">
+                                    {slots.map((t, idx) => (
+                                      <div key={idx} className="bg-blue-50 border border-blue-100 rounded p-1.5 flex flex-col h-full justify-center" title={t.courseName}>
+                                        <span className="font-bold text-[11px] text-blue-900 leading-tight block truncate max-w-[120px] mx-auto">{t.courseName}</span>
+                                        <span className="text-[9px] text-blue-600 font-medium block truncate max-w-[120px] mx-auto">{t.staffName}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : isOESlot ? (
+                                  <div className="bg-amber-50 border border-amber-100 rounded p-1.5 flex flex-col h-full justify-center" title="OPEN ELECTIVE">
+                                     <span className="font-bold text-[11px] text-amber-900 leading-tight block mx-auto text-center" style={{whiteSpace: 'normal', wordBreak: 'break-word', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical'}}>OPEN ELECTIVE</span>
+                                     <span className="text-[9px] text-amber-600 font-medium block truncate max-w-[120px] mx-auto opacity-80">(Rigid Slot)</span>
+                                  </div>
+                                ) : (
+                                  <span className="text-gray-300">-</span>
+                                )}
+                              </td>
+                            );
+                          })}
                       </tr>
                     ))}
                   </tbody>

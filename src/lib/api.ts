@@ -120,35 +120,40 @@ export const api = {
     const { data, error } = await query;
     if (error) throw new Error(error.message);
 
-    const processed: Subject[] = (data || []).map(row => {
-      let adjustedHours = row.weekly_hours || row.hours || 3;
-      const type = row.type || 'Theory';
+    const processed: Subject[] = (data || [])
+      .filter(row => {
+        const isOE = row.type === 'OE' || row.name.toLowerCase() === 'oe' || row.name.toLowerCase().includes('open elective');
+        return !isOE;
+      })
+      .map(row => {
+        let adjustedHours = row.weekly_hours || row.hours || 3;
+        const type = row.type || 'Theory';
 
-      if (type !== 'Lab' && type !== 'Practical' && type !== 'Practical_Project' && type !== 'Project') {
-        const credits = row.credits || 0;
-        if (credits === 3) {
-          adjustedHours = Math.min(adjustedHours, 4);
-        } else if (credits >= 4) {
-          adjustedHours = Math.min(adjustedHours, 5);
-        } else if (credits === 1 || credits === 2) {
-          adjustedHours = Math.min(adjustedHours, 2);
+        if (type !== 'Lab' && type !== 'Practical' && type !== 'Practical_Project' && type !== 'Project') {
+          const credits = row.credits || 0;
+          if (credits === 3) {
+            adjustedHours = Math.min(adjustedHours, 4);
+          } else if (credits >= 4) {
+            adjustedHours = Math.min(adjustedHours, 5);
+          } else if (credits === 1 || credits === 2) {
+            adjustedHours = Math.min(adjustedHours, 2);
+          }
+        } else if (type === 'Lab' || type === 'Practical') {
+          adjustedHours = 4;
         }
-      } else if (type === 'Lab' || type === 'Practical') {
-        adjustedHours = 4;
-      }
 
-      return {
-        id: row.id,
-        name: row.name,
-        type: type,
-        hours: adjustedHours,
-        credits: row.credits,
-        weekly_hours: row.weekly_hours,
-        l: row.l, t: row.t, p: row.p, j: row.j,
-        year: row.year,
-        semester: row.semester
-      };
-    });
+        return {
+          id: row.id,
+          name: row.name,
+          type: type,
+          hours: adjustedHours,
+          credits: row.credits,
+          weekly_hours: row.weekly_hours,
+          l: row.l, t: row.t, p: row.p, j: row.j,
+          year: row.year,
+          semester: row.semester
+        };
+      });
 
     const commonSubjects: Subject[] = [
       { id: 'COMMON-LIB', name: 'Library', type: 'Common', hours: 1, credits: 0, weekly_hours: 1, l: 0, t: 0, p: 0, j: 0, year: 1, semester: semesterFilter || 1 },
@@ -159,20 +164,17 @@ export const api = {
     ];
 
     if (semesterFilter === 6 || semesterFilter === 7) {
-      const exists = processed.some(s => s.name.toLowerCase() === 'oe' || s.name.toLowerCase().includes('open elective'));
-      if (!exists) {
-        commonSubjects.push({ 
-          id: 'COMMON-OE', 
-          name: 'OPEN ELECTIVE', 
-          type: 'OE', 
-          hours: 5, 
-          credits: 3, 
-          weekly_hours: 5, 
-          l: 3, t: 0, p: 0, j: 0, 
-          year: Math.ceil(semesterFilter / 2), 
-          semester: semesterFilter 
-        });
-      }
+      commonSubjects.push({ 
+        id: 'COMMON-OE', 
+        name: 'OPEN ELECTIVE', 
+        type: 'OE', 
+        hours: 5, 
+        credits: 3, 
+        weekly_hours: 5, 
+        l: 3, t: 0, p: 0, j: 0, 
+        year: Math.ceil(semesterFilter / 2), 
+        semester: semesterFilter 
+      });
     }
 
     return [...processed, ...commonSubjects];
