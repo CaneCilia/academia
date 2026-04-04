@@ -63,8 +63,8 @@ export const api = {
     // Convert to camelCase mapped properties for the frontend
     return deduplicatedData.map(s => ({
       ...s,
-      maxCourses: 10, // Refactored to hard limit 10
-      maxHours: 30,   // Refactored to hard limit 30
+      maxCourses: 5, // Refactored to hard limit 5
+      maxHours: 20,   // Refactored to hard limit 20
       coursesAssigned: s.courses_assigned || 0,
       hours: s.hours || 0
     }));
@@ -80,8 +80,8 @@ export const api = {
     return {
       ...data,
       departmentName: deptInfo?.name,
-      maxCourses: 10, // Refactored limit
-      maxHours: 30,   // Refactored limit
+      maxCourses: 5, // Refactored limit
+      maxHours: 20,   // Refactored limit
       coursesAssigned: data.courses_assigned
     };
   },
@@ -216,11 +216,11 @@ export const api = {
 
     const subjectHours = subject.contact_hours || 3;
 
-    if (staff.courses_assigned >= 10) {
-      throw new Error(`Cannot assign. ${staff.name} has reached max courses (10).`);
+    if (staff.courses_assigned >= 5) {
+      throw new Error(`Cannot assign. ${staff.name} has reached max courses (5).`);
     }
-    if (staff.hours + subjectHours > 30) {
-      throw new Error(`Cannot assign. Workload exceeds 30 hours.`);
+    if (staff.hours + subjectHours > 20) {
+      throw new Error(`Cannot assign. Workload exceeds 20 hours.`);
     }
 
     // Insert Assignment (Only for real subjects in DB)
@@ -297,6 +297,9 @@ export const api = {
 
   async saveTimetable(schedule: any[], section: string = 'A') {
     // schedule array contains { subjectId, staffId, day, timeIndex }
+    console.log('saveTimetable called with section:', section);
+    console.log('Original schedule length:', schedule.length);
+
     const formattedData = schedule
       .filter(slot => !slot.subjectId.startsWith('COMMON-') && slot.staffId !== 'NO-STAFF-COMMON')
       .map(slot => ({
@@ -307,10 +310,17 @@ export const api = {
         section: section
       }));
 
+    console.log('Filtered formattedData length:', formattedData.length);
+    console.log('Sample formattedData:', formattedData.slice(0, 3));
+
     if (formattedData.length === 0) return true;
 
     const { error } = await supabase.from('timetables').insert(formattedData);
-    if (error) throw error;
+    if (error) {
+      console.error('Error saving timetable:', error);
+      throw error;
+    }
+    console.log('Timetable saved successfully');
     return true;
   },
 
@@ -358,32 +368,40 @@ export const api = {
   },
 
   async getClassTimetables(departmentId: string, year: number, semester: number, section: string) {
+    console.log('getClassTimetables called with:', { departmentId, year, semester, section });
+
     const coursesRes = await supabase.from('courses').select('*')
       .eq('department_id', departmentId)
       .eq('year', year)
       .eq('semester', semester);
-      
+
     if (coursesRes.error) throw new Error(coursesRes.error.message);
-    
+
     const courses = coursesRes.data || [];
+    console.log('Found courses:', courses.length);
+
     if (semester === 6 || semester === 7) {
       const oeRes = await supabase.from('courses').select('*').in('type', ['OE', 'Open Elective']).eq('semester', semester);
       if (oeRes.data) courses.push(...oeRes.data);
     }
-    
+
     const courseIds = courses.map(c => c.id);
+    console.log('Course IDs:', courseIds);
+
     if (courseIds.length === 0) return [];
-    
+
     const { data: timetables, error } = await supabase.from('timetables')
       .select('*, staff(name)')
       .in('course_id', courseIds)
       .eq('section', section);
-      
+
+    console.log('Timetables query result:', timetables, error);
+
     if (error) {
        // Fallback logic
        const t2 = await supabase.from('timetables').select('*').in('course_id', courseIds).eq('section', section);
        if (t2.error) throw new Error(t2.error.message);
-       
+
        return t2.data.map(slot => {
          const courseMatch = courses.find(c => c.id === slot.course_id);
          return {
@@ -398,8 +416,8 @@ export const api = {
          };
        });
     }
-    
-    return (timetables || []).map(slot => {
+
+    const result = (timetables || []).map(slot => {
       const courseMatch = courses.find(c => c.id === slot.course_id);
       return {
         subjectId: slot.course_id,
@@ -412,6 +430,9 @@ export const api = {
         section: slot.section
       };
     });
+
+    console.log('Returning timetables:', result);
+    return result;
   },
 
   async addStaff(staffData: { name: string, department_id: string, specialization: string }) {
@@ -419,8 +440,8 @@ export const api = {
       name: staffData.name,
       department_id: staffData.department_id,
       specialization: staffData.specialization,
-      max_courses: 10,
-      max_hours: 30,
+      max_courses: 5,
+      max_hours: 20,
       courses_assigned: 0,
       hours: 0
     }]).select().single();

@@ -1,5 +1,6 @@
-import { BrowserRouter as Router, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Calendar, Users, Building, Settings, LogOut, Grid } from 'lucide-react';
+import { BrowserRouter as Router, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
+import { LogOut } from 'lucide-react';
+import logo from './assets/logo.webp';
 import Dashboard from './pages/Dashboard';
 import ClassScheduler from './pages/ClassScheduler';
 import StaffList from './pages/StaffList';
@@ -7,6 +8,7 @@ import CourseList from './pages/CourseList';
 import StaffTimetable from './pages/StaffTimetable';
 import OEScheduler from './pages/OEScheduler';
 import ClassTimetableView from './pages/ClassTimetableView';
+import TimetableChatbot from './pages/TimetableChatbot';
 
 function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
@@ -28,9 +30,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           <div className="flex justify-between h-14 items-center">
             {/* Logo */}
             <div className="flex items-center gap-2 mr-8">
-              <div className="w-5 h-5 rounded-sm bg-gray-900 flex items-center justify-center shadow-sm">
-                <Grid className="w-3 h-3 text-white" />
-              </div>
+              <img src={logo} alt="Academia Logo" className="w-32 h-8 rounded-sm shadow-sm" />
               <span className="text-[14px] font-semibold text-gray-900 tracking-tight">Academia</span>
             </div>
             
@@ -50,6 +50,9 @@ function Layout({ children }: { children: React.ReactNode }) {
               </Link>
               <Link to="/admin/timetables" className={navItemClass('/admin/timetables')}>
                 Class Timetables
+              </Link>
+              <Link to="/admin/chatbot" className={navItemClass('/admin/chatbot')}>
+                Chatbot
               </Link>
               <Link to="/admin/oe-scheduler" className={navItemClass('/admin/oe-scheduler')}>
                 OE Scheduler
@@ -137,6 +140,14 @@ function App() {
           element={
             <Layout>
               <ClassTimetableView />
+            </Layout>
+          } 
+        />
+        <Route 
+          path="/admin/chatbot" 
+          element={
+            <Layout>
+              <TimetableChatbot />
             </Layout>
           } 
         />

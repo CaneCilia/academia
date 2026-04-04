@@ -23,6 +23,12 @@ export default function ClassTimetableView() {
 
   const handleFetchTimetable = async () => {
     if (!selectedDept) return;
+    console.log('ClassTimetableView: Fetching timetable for:', {
+      selectedDept,
+      selectedYear,
+      selectedSemester,
+      selectedSection
+    });
     setIsLoading(true);
     setHasSearched(true);
     try {
@@ -32,8 +38,10 @@ export default function ClassTimetableView() {
         parseInt(selectedSemester), 
         selectedSection
       );
+      console.log('ClassTimetableView: Received data:', data);
       setTimetable(data);
     } catch (err: any) {
+      console.error('ClassTimetableView: Error fetching timetable:', err);
       alert("Error fetching timetable: " + err.message);
     } finally {
       setIsLoading(false);

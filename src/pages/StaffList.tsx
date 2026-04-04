@@ -137,13 +137,13 @@ export default function StaffList() {
                     <td className="px-6 py-4 text-center">
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 font-medium">
                         <BookOpen className="w-3.5 h-3.5" />
-                        {(staff as any).coursesAssigned || staff.courses_assigned || 0} / {(staff as any).maxCourses || staff.max_courses || 10}
+                        {(staff as any).coursesAssigned || staff.courses_assigned || 0} / {(staff as any).maxCourses || staff.max_courses || 5}
                       </div>
                     </td>
                     <td className="px-6 py-4 text-center">
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-50 text-purple-700 font-medium">
                         <Clock className="w-3.5 h-3.5" />
-                        {staff.hours || 0}h / {(staff as any).maxHours || staff.max_hours || 30}h
+                        {staff.hours || 0}h / {(staff as any).maxHours || staff.max_hours || 20}h
                       </div>
                     </td>
                   </tr>

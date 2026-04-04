@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Search, User, CheckCircle2, AlertCircle, Calendar as CalendarIcon, Clock, Save, Download, RotateCcw } from 'lucide-react';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { api } from '../lib/api';
 import type { Subject, Staff, Assignment } from '../lib/api';
 import { generateTimetable } from '../lib/schedulerWorker';
@@ -106,7 +108,7 @@ export default function ClassScheduler() {
     if (isConfigured) {
       fetchData();
     }
-  }, [isConfigured]);
+  }, [isConfigured, selectedDept, selectedYear, selectedSemester, selectedSection]);
 
   const handleAssignStaff = async (staffId: string) => {
     if (!activeSubjectId) return;
@@ -227,47 +229,75 @@ export default function ClassScheduler() {
 
   const handleSaveTimetable = async () => {
     if (timetable.length === 0) return;
+    console.log('ClassScheduler: Saving timetable with params:', {
+      selectedDept,
+      selectedYear,
+      selectedSemester,
+      selectedSection,
+      timetableLength: timetable.length
+    });
     setIsSaving(true);
     try {
       await api.saveTimetable(timetable, selectedSection);
       alert('Timetable saved successfully to Database!');
     } catch (err: any) {
+      console.error('ClassScheduler: Error saving timetable:', err);
       alert('Error saving timetable: ' + err.message);
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleExportCSV = () => {
-    if (timetable.length === 0) return;
+  const handleDownloadPDF = () => {
+    if (timetable.length === 0) {
+      alert('No timetable generated yet. Please generate timetable first.');
+      return;
+    }
 
-    // Generate CSV Content
-    let csvContent = 'Day,Time Slot,Subject Code,Subject Name,Staff Name,Specialization\n';
+    const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const header = ['Day', 'Period 1', 'Period 2', 'Period 3', 'Period 4', 'Period 5', 'Period 6', 'Period 7'];
 
-    timetable.forEach(slot => {
-      const subject = subjects.find(s => s.id === slot.subjectId);
-      const staff = staffList.find(s => s.id === slot.staffId);
-
-      const row = [
-        slot.day,
-        `Period ${slot.timeIndex + 1}`,
-        subject?.id || '',
-        `"${subject?.name || ''}"`,
-        `"${staff?.name || ''}"`,
-        `"${staff?.specialization || ''}"`
-      ];
-      csvContent += row.join(',') + '\n';
+    const rows = DAYS.map(day => {
+      const row = [day];
+      for (let period = 0; period < 7; period++) {
+        const slot = timetable.find(t => t.day === day && t.timeIndex === period);
+        if (slot) {
+          const sub = subjects.find(s => s.id === slot.subjectId);
+          const staff = staffList.find(s => s.id === slot.staffId);
+          const subjectName = sub ? sub.name : slot.subjectId;
+          const staffName = staff ? staff.name : 'Unassigned';
+          row.push(`${subjectName}\n${staffName}`);
+        } else {
+          row.push('-');
+        }
+      }
+      return row;
     });
 
-    // Create a Blob and trigger Download
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', 'Class_Timetable.csv');
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    try {
+      const pdf = new jsPDF('landscape', 'pt', 'a4');
+      pdf.setFontSize(14);
+      const title = `${departments.find(d => d.id === selectedDept)?.name || 'Academia'} - Class Timetable`;
+      pdf.text(title, 40, 30);
+
+      autoTable(pdf, {
+        head: [header],
+        body: rows,
+        startY: 45,
+        styles: { fontSize: 8, cellPadding: 4 },
+        headStyles: { fillColor: [30, 64, 175], textColor: 255, halign: 'center' },
+        bodyStyles: { halign: 'center' },
+        columnStyles: {
+          0: { halign: 'left', fontStyle: 'bold' }
+        }
+      });
+
+      const fileName = `Class_Timetable_${selectedDept || 'unknown'}_Y${selectedYear}_S${selectedSemester}_${selectedSection}.pdf`;
+      pdf.save(fileName);
+    } catch (error: any) {
+      console.error('PDF generation failed:', error);
+      alert(`Failed to generate PDF: ${error?.message || error}. Please try again.`);
+    }
   };
 
   const filteredStaff = staffList.filter(s =>
@@ -389,19 +419,8 @@ export default function ClassScheduler() {
               Sec:
               <select 
                 value={selectedSection} 
-                onChange={async (e) => {
-                  const newSec = e.target.value;
-                  setSelectedSection(newSec);
-                  try {
-                    const assignments = await api.getAssignments(newSec);
-                    const subjectIds = subjects.map(s => s.id);
-                    setSessionAssignments(assignments.filter(a => subjectIds.includes(a.subjectId)));
-                    setTimetable([]);
-                    setWorkLog([]);
-                    setActiveSubjectId(null);
-                  } catch (err: any) {
-                    alert("Error switching section: " + err.message);
-                  }
+                onChange={(e) => {
+                  setSelectedSection(e.target.value);
                 }}
                 className="bg-transparent outline-none font-bold text-gray-700 cursor-pointer"
               >
@@ -443,11 +462,11 @@ export default function ClassScheduler() {
                 {isSaving ? 'Saving...' : 'Save DB'}
               </button>
               <button
-                onClick={handleExportCSV}
+                onClick={handleDownloadPDF}
                 className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-gray-900 rounded-lg font-medium shadow-sm transition-all flex items-center gap-2"
               >
                 <Download className="w-4 h-4" />
-                Export CSV
+                Download PDF
               </button>
             </>
           )}
@@ -479,14 +498,13 @@ export default function ClassScheduler() {
                         <div
                           key={sub.id}
                           onClick={() => {
-                            const isOE = sub.name.toLowerCase() === 'oe' || sub.name.toLowerCase().includes('open elective') || sub.type === 'OE';
-                            if (!isOE) setActiveSubjectId(isSelected ? null : sub.id);
+                            setActiveSubjectId(isSelected ? null : sub.id);
                           }}
                           className={`p-3.5 rounded-xl border-2 transition-all relative overflow-hidden
                             ${isSelected ? 'border-primary-500 bg-primary-50 shadow-sm ring-2 ring-primary-500/20' :
                               isAssigned ? 'border-emerald-200 bg-emerald-50/30 hover:border-emerald-300' :
                                 'border-gray-200 hover:border-primary-300 bg-white hover:shadow-sm'}
-                            ${(sub.name.toLowerCase() === 'oe' || sub.name.toLowerCase().includes('open elective') || sub.type === 'OE') ? 'cursor-default border-dashed opacity-80' : 'cursor-pointer'}`}
+                            cursor-pointer`}
                         >
                           <div className="flex justify-between items-start">
                             <span className="text-xs font-mono text-gray-700 font-bold bg-primary-100/50 px-1.5 py-0.5 rounded">{sub.id}</span>
@@ -577,7 +595,7 @@ export default function ClassScheduler() {
                   <p className="text-sm text-gray-500 mt-1 max-w-sm text-center">Assign staff to subjects and click "Generate AI Timetable" to visualize the schedule.</p>
                 </div>
               ) : (
-                <div className="p-4 overflow-x-auto">
+                <div id="timetable-table-area" className="p-4 overflow-x-auto">
                   <table className="w-full text-sm text-left min-w-[800px]">
                     <thead className="text-xs text-gray-500 uppercase bg-[#FDFDFD] border border-gray-200 rounded-t-lg">
                       <tr>

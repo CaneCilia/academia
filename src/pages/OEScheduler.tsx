@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Search, User, CheckCircle2, AlertCircle, Calendar as CalendarIcon, Clock, Save, Download, RotateCcw } from 'lucide-react';
+import { Search, User, CheckCircle2, AlertCircle, Calendar as CalendarIcon, Save, RotateCcw } from 'lucide-react';
 import { api } from '../lib/api';
 import type { Subject, Staff } from '../lib/api';
 import type { ScheduledClass } from '../lib/schedulerWorker';

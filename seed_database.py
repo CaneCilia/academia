@@ -28,6 +28,8 @@ dept_mapping = {
     "MBA": "Management Studies"
 }
 
+dept_short_mapping = {v: k for k, v in dept_mapping.items()}
+
 def get_dept_id(dept_name):
     # Standardize the department name
     full_name = dept_mapping.get(dept_name.upper(), dept_name)
@@ -44,10 +46,6 @@ for filepath in glob.glob(f"{json_folder}/**/*.json", recursive=True):
     # Skip staff files here
     if "staff" in filepath.lower():
         continue
-    # Process remaining departments
-    remaining_courses = ["AIDS", "AIML", "ECE", "IT"]
-    if not any(dept in filepath.upper() for dept in remaining_courses):
-        continue
         
     with open(filepath, 'r', encoding='utf-8') as f:
         data = json.load(f)
@@ -57,19 +55,34 @@ for filepath in glob.glob(f"{json_folder}/**/*.json", recursive=True):
 
     dept_name = data["department"]
     dept_id = get_dept_id(dept_name)
+    dept_short = dept_short_mapping.get(dept_name, dept_name.replace(" ", "").upper()[:3])
 
     year = int(data.get("year", 1))
     semester = int(data.get("semester", 1))
     courses_to_insert = []
+    
+    # DELETE existing courses for this department and semester to avoid conflicts
+    # This ensures we don't have orphaned courses from failed previous seedings
+    try:
+        existing = supabase.table("courses").select("id").eq("department_id", dept_id).eq("year", year).eq("semester", semester).execute()
+        if existing.data:
+            course_ids = [c['id'] for c in existing.data]
+            # Delete in batches of 100 to avoid query limits
+            for i in range(0, len(course_ids), 100):
+                batch = course_ids[i:i+100]
+                supabase.table("courses").delete().in_("id", batch).execute()
+            print(f"  Cleared {len(course_ids)} old courses for {dept_name} Y{year}S{semester}")
+    except Exception as e:
+        print(f"  Note: Could not clear old courses: {e}")
 
     def safe_num(val, default=0):
         try:
             f = float(val)
-            return int(f) if f.is_integer() else f
+            return int(round(f))  # Round to nearest integer
         except (ValueError, TypeError):
             return default
 
-    def process_courses(course_list, course_type, default_l=0, default_t=0, default_p=0, default_j=0, default_credits=0):
+    def process_courses(course_list, course_type, dept_short, default_l=0, default_t=0, default_p=0, default_j=0, default_credits=0):
         for course in course_list:
             l = safe_num(course.get("L", default_l))
             t = safe_num(course.get("T", default_t))
@@ -80,7 +93,7 @@ for filepath in glob.glob(f"{json_folder}/**/*.json", recursive=True):
             weekly_hrs = safe_num(l + t + p + j)
             
             courses_to_insert.append({
-                "id": course.get("course_code") or f"OPT-{course.get('course_title')}",
+                "id": f"{dept_short}_{course.get('course_code')}",
                 "department_id": dept_id,
                 "name": course.get("course_title", "Unknown"),
                 "type": course_type,
@@ -96,8 +109,8 @@ for filepath in glob.glob(f"{json_folder}/**/*.json", recursive=True):
             })
 
     courses_data = data.get("courses", {})
-    process_courses(courses_data.get("theory_courses", []), "Theory")
-    process_courses(courses_data.get("practical_courses", []), "Practical")
+    process_courses(courses_data.get("theory_courses", []), "Theory", dept_short)
+    process_courses(courses_data.get("practical_courses", []), "Practical", dept_short)
 
     optional_courses = courses_data.get("optional_language_courses", [])
     if isinstance(optional_courses, dict):
@@ -108,6 +121,7 @@ for filepath in glob.glob(f"{json_folder}/**/*.json", recursive=True):
             process_courses(
                 group.get("courses", []), 
                 "Optional", 
+                dept_short,
                 default_l=group.get("L", 0), 
                 default_t=group.get("T", 0), 
                 default_p=group.get("P", 0), 
@@ -133,9 +147,9 @@ for filepath in glob.glob(f"{json_folder}/**/*.json", recursive=True):
         unique_courses = list({c["id"]: c for c in courses_to_insert}.values())
         try:
             supabase.table("courses").upsert(unique_courses).execute()
-            print(f"✅ Loaded {len(unique_courses)} unique courses from {filepath}")
+            print(f"[OK] Loaded {len(unique_courses)} unique courses from {filepath}")
         except Exception as e:
-            print(f"❌ Batch insertion failed for {filepath}. Inserting individually...")
+            print(f"[BATCH FAILED] Batch insertion failed for {filepath}. Inserting individually...")
             success_count = 0
             for c in unique_courses:
                 try:
@@ -143,7 +157,7 @@ for filepath in glob.glob(f"{json_folder}/**/*.json", recursive=True):
                     success_count += 1
                 except Exception as e2:
                     print(f"  -> Offending course: {c['id']} - {c['name']} - Error: {e2}")
-            print(f"✅ Loaded {success_count}/{len(unique_courses)} unique courses from {filepath}")
+            print(f"[OK] Loaded {success_count}/{len(unique_courses)} unique courses from {filepath}")
 
 # ==========================================
 # 3. PROCESS STAFF Second
@@ -151,11 +165,6 @@ for filepath in glob.glob(f"{json_folder}/**/*.json", recursive=True):
 for filepath in glob.glob(f"{json_folder}/**/*.json", recursive=True):
     # Only process staff files here
     if "staff" not in filepath.lower():
-        continue
-        
-    # Only process staff files for remaining departments
-    remaining_staff = ["AIDS", "AIML", "ECE", "IT"]
-    if not any(dept in filepath.upper() for dept in remaining_staff):
         continue
         
     with open(filepath, 'r', encoding='utf-8') as f:
@@ -181,8 +190,8 @@ for filepath in glob.glob(f"{json_folder}/**/*.json", recursive=True):
         # But if you run this multiple times, it will duplicate staff. Let's just catch potential errors.
         try:
             supabase.table("staff").insert(staff_to_insert).execute()
-            print(f"✅ Loaded {len(staff_to_insert)} staff members from {filepath}")
+            print(f"[OK] Loaded {len(staff_to_insert)} staff members from {filepath}")
         except Exception as e:
-            print(f"⚠️ Could not insert staff from {filepath}. They may already exist. Error: {e}")
+            print(f"[WARNING] Could not insert staff from {filepath}. They may already exist. Error: {e}")
 
-print("🎉 Bulk upload complete! Your Supabase database is now fully populated.")
+print("[COMPLETE] Bulk upload complete! Your Supabase database is now fully populated.")
