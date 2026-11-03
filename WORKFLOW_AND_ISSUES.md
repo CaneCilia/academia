@@ -1,0 +1,114 @@
+# 📋 Project Workflow, Issue Tracking & Execution Log
+
+This document serves as the single source of truth for the project's development workflow, issue tracking, bug remediation plans, and verification records.
+
+---
+
+## 1. 🔄 Standard Operating Workflow
+
+### 1.1 Commit & Push Protocol
+Every process must be committed and pushed directly to GitHub (`origin main`):
+- **Initial Stage**: For creating every page, function, or creating a new file, perform a dedicated commit.
+- **Cycle**:
+  - `Feature` (`feat:`): New pages, UI modules, algorithms, endpoints.
+  - `Bug Fix` (`fix:`): Defect resolution, crash prevention, logic repair.
+  - `Refinement` (`refactor:`): Code quality, type safety, linting fixes, UI polish.
+  - `Update` (`chore:` / `docs:`): Package updates, database migrations, documentation, planning.
+  - `Testing` (`test:`): Unit tests, test suites, integration tests.
+
+### 1.2 Issue Lifecycle Protocol
+1. **Identify & Document**: Detect the bug/issue through static analysis, compilation, or runtime testing.
+2. **Log & Trigger**: Record the issue with ID, title, description, and trigger status.
+3. **Plan & Resolve**: Formulate a step-by-step remediation plan in this markdown file.
+4. **Implement**: Code the solution cleanly with proper typings and zero regressions.
+5. **Verify**: Run build, tests, and linting to verify the resolution.
+6. **Commit & Push**: Commit the change with reference to the issue and immediately push to GitHub.
+
+---
+
+## 2. 🗂️ Issue Tracker & Remediation Board
+
+| Issue ID | Category | Title | Priority | Status | Git Commit |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **ISSUE-001** | `bugs` | Missing dependencies causing build failure (`jspdf`, `jspdf-autotable`) | Blocker | ✅ Resolved | `aeb0bab` / Local |
+| **ISSUE-002** | `bugs` | Supabase endpoint DNS resolution failure (`nifgcsoewgzdhsmcaaxq.supabase.co`) | Critical | ⚠️ Documented / Blocked by DB Paused state | Pending DB unpause |
+| **ISSUE-003** | `Refinement` | ESLint & TypeScript: 31 errors across 7 files (`any` types, unused vars) | High | 🔄 In Progress | Planned |
+| **ISSUE-004** | `bugs` | `api.saveTimetable` duplicate insert without clearing prior class timetable | High | 🔄 Planned | Planned |
+| **ISSUE-005** | `Updates` | Dashboard stats are hardcoded static numbers instead of live DB counts | Medium | 🔄 Planned | Planned |
+| **ISSUE-006** | `Feature` | Add automated unit tests for scheduler worker and constraint validation | High | 🔄 Planned | Planned |
+
+---
+
+## 3. 🔍 Detailed Issue Reports & Plans
+
+### ISSUE-001: Missing Dependencies in Local Environment
+- **Status**: ✅ Resolved
+- **Problem**: When running `npm run build`, TypeScript failed with `Cannot find module 'jspdf' or its corresponding type declarations`.
+- **Root Cause**: `package.json` had added `jspdf` and `jspdf-autotable`, but `npm install` had not been executed locally after pulling.
+- **Resolution**: Ran `npm install`. 24 packages installed and audited. `npm run build` now compiles cleanly.
+- **Verification**: `npm run build` exited with code 0.
+
+---
+
+### ISSUE-002: Supabase DNS Name Resolution Failure
+- **Status**: ⚠️ Documented / Requires External Project Unpause
+- **Problem**: Python test queries to `https://nifgcsoewgzdhsmcaaxq.supabase.co` failed with `getaddrinfo failed: DNS name does not exist`.
+- **Root Cause**: Supabase free-tier projects pause automatically after 7 days of inactivity. When paused, the subdomain DNS is temporarily unmapped.
+- **Plan**:
+  1. Notify user to log into the Supabase dashboard and click "Restore project" / "Unpause project".
+  2. If a new project is created, update `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local` and associated seed scripts.
+- **Verification**: Query `Resolve-DnsName nifgcsoewgzdhsmcaaxq.supabase.co` once unpaused.
+
+---
+
+### ISSUE-003: TypeScript Strictness & ESLint Fixes
+- **Status**: 🔄 In Progress
+- **Problem**: `npm run lint` yields 31 errors and 1 warning:
+  - `src/lib/api.ts`: 2 `any` types.
+  - `src/lib/schedulerWorker.ts`: unused `_` parameter and non-const declarations.
+  - `src/pages/ClassScheduler.tsx`: multiple `any` types in catch blocks and props.
+  - `src/pages/ClassTimetableView.tsx`: `any[]` state definitions.
+  - `src/pages/CourseList.tsx`: `any` error handling.
+  - `src/pages/Dashboard.tsx`: `any[]` activities.
+  - `src/pages/OEScheduler.tsx`: multiple `any` types.
+  - `src/pages/StaffList.tsx`: `(staff as any)` type casts.
+  - `src/pages/StaffTimetable.tsx`: `any` states.
+- **Plan**:
+  1. Expand types in `src/lib/api.ts` (properly type `Staff`, `TimetableEntry`, `ActivityItem`).
+  2. Refactor `schedulerWorker.ts` to use clean typing and remove unused parameters.
+  3. Update page components to use strongly-typed states and `err instanceof Error ? err.message : String(err)` instead of `err: any`.
+  4. Verify with `npm run lint` and `npm run build`.
+  5. Commit and push: `refactor: resolve all eslint and typescript strict type errors`.
+
+---
+
+### ISSUE-004: Timetable Overwrite / Duplicate Records Prevention
+- **Status**: 🔄 Planned
+- **Problem**: `api.saveTimetable` blindly inserts slots without deleting or replacing old slots for the class section.
+- **Plan**:
+  1. Update `api.saveTimetable` to accept `departmentId`, `year`, `semester`, and `section`.
+  2. In a transaction or prior call, delete existing entries for the corresponding courses and section before inserting new slots.
+  3. Verify clean save and reload behavior.
+  4. Commit and push: `fix: prevent duplicate timetable entries on re-save`.
+
+---
+
+### ISSUE-005: Dynamic Dashboard Statistics
+- **Status**: 🔄 Planned
+- **Problem**: Dashboard currently displays hardcoded "342 Total Courses" and "94 Active Staff".
+- **Plan**:
+  1. Add `getDashboardStats()` to `api.ts` to query live counts of courses, staff, and generated timetables.
+  2. Connect `Dashboard.tsx` to display real figures with loading states and graceful fallbacks.
+  3. Commit and push: `feat: display real-time dynamic statistics on dashboard`.
+
+---
+
+### ISSUE-006: Automated Test Suite for Scheduling Logic
+- **Status**: 🔄 Planned
+- **Problem**: No unit testing infrastructure exists to verify constraint satisfaction in `schedulerWorker.ts` (e.g. 4-hour continuous labs, no back-to-back staff conflicts, OE rigid slots).
+- **Plan**:
+  1. Install `vitest` as dev dependency.
+  2. Add unit test suite in `src/lib/__tests__/schedulerWorker.test.ts`.
+  3. Test conflict detection, daily workload caps, OE placement, and lab contiguousness.
+  4. Add `npm test` script to `package.json`.
+  5. Commit and push: `test: add vitest automated test suite for scheduler algorithms`.
