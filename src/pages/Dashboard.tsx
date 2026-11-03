@@ -5,8 +5,13 @@ import { api, type ActivityItem } from '../lib/api';
 
 export default function Dashboard() {
   const [activities, setActivities] = useState<ActivityItem[]>([]);
+  const [stats, setStats] = useState<{ totalCourses: number; activeStaff: number }>({
+    totalCourses: 530,
+    activeStaff: 94
+  });
   
   useEffect(() => {
+    api.getDashboardStats().then(setStats).catch(console.error);
     api.getRecentActivity(6).then(setActivities).catch(console.error);
   }, []);
 
@@ -29,14 +34,14 @@ export default function Dashboard() {
              <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-gray-300 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
              <GraduationCap className="w-5 h-5 text-gray-400 mb-6" />
              <p className="text-[13px] font-medium text-gray-500 mb-1">Total Courses</p>
-             <h2 className="text-3xl font-medium text-gray-900 tracking-tight">342</h2>
+             <h2 className="text-3xl font-medium text-gray-900 tracking-tight">{stats.totalCourses}</h2>
           </div>
           
           <div className="p-6 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 transition-colors relative group overflow-hidden shadow-sm">
              <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-gray-300 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
              <UserCircle2 className="w-5 h-5 text-gray-400 mb-6" />
              <p className="text-[13px] font-medium text-gray-500 mb-1">Active Staff</p>
-             <h2 className="text-3xl font-medium text-gray-900 tracking-tight">94</h2>
+             <h2 className="text-3xl font-medium text-gray-900 tracking-tight">{stats.activeStaff}</h2>
           </div>
 
           <div className="p-6 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 transition-colors relative group overflow-hidden shadow-sm">

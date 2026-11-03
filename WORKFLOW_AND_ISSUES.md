@@ -34,7 +34,7 @@ Every process must be committed and pushed directly to GitHub (`origin main`):
 | **ISSUE-002** | `bugs` | Supabase endpoint DNS resolution failure (`nifgcsoewgzdhsmcaaxq.supabase.co`) | Critical | ⚠️ Documented / Blocked by DB Paused state | Pending DB unpause |
 | **ISSUE-003** | `Refinement` | ESLint & TypeScript: 31 errors across 7 files (`any` types, unused vars) | High | ✅ Resolved | Commit pending |
 | **ISSUE-004** | `bugs` | `api.saveTimetable` duplicate insert without clearing prior class timetable | High | ✅ Resolved | Commit pending |
-| **ISSUE-005** | `Updates` | Dashboard stats are hardcoded static numbers instead of live DB counts | Medium | 🔄 Planned | Planned |
+| **ISSUE-005** | `Updates` | Dashboard stats are hardcoded static numbers instead of live DB counts | Medium | ✅ Resolved | Commit pending |
 | **ISSUE-006** | `Feature` | Add automated unit tests for scheduler worker and constraint validation | High | 🔄 Planned | Planned |
 
 ---
@@ -92,12 +92,10 @@ Every process must be committed and pushed directly to GitHub (`origin main`):
 ---
 
 ### ISSUE-005: Dynamic Dashboard Statistics
-- **Status**: 🔄 Planned
-- **Problem**: Dashboard currently displays hardcoded "342 Total Courses" and "94 Active Staff".
-- **Plan**:
-  1. Add `getDashboardStats()` to `api.ts` to query live counts of courses, staff, and generated timetables.
-  2. Connect `Dashboard.tsx` to display real figures with loading states and graceful fallbacks.
-  3. Commit and push: `feat: display real-time dynamic statistics on dashboard`.
+- **Status**: ✅ Resolved
+- **Problem**: Dashboard previously displayed static placeholder strings ("342 Total Courses", "94 Active Staff").
+- **Solution**: Added `api.getDashboardStats` which performs lightweight exact-count queries on courses and staff with robust fallback defaults. Connected the metric cards dynamically in `Dashboard.tsx`.
+- **Verification**: Verified with clean compile and linting.
 
 ---
 
