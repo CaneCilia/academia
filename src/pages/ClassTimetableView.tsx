@@ -1,15 +1,15 @@
 import { useState, useEffect } from 'react';
 import { CalendarIcon, Building } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, type ClassTimetableItem } from '../lib/api';
 
 export default function ClassTimetableView() {
-  const [departments, setDepartments] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
   const [selectedDept, setSelectedDept] = useState('');
   const [selectedYear, setSelectedYear] = useState('3');
   const [selectedSemester, setSelectedSemester] = useState('6');
   const [selectedSection, setSelectedSection] = useState('A');
   
-  const [timetable, setTimetable] = useState<any[]>([]);
+  const [timetable, setTimetable] = useState<ClassTimetableItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
 
@@ -40,9 +40,10 @@ export default function ClassTimetableView() {
       );
       console.log('ClassTimetableView: Received data:', data);
       setTimetable(data);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
       console.error('ClassTimetableView: Error fetching timetable:', err);
-      alert("Error fetching timetable: " + err.message);
+      alert("Error fetching timetable: " + msg);
     } finally {
       setIsLoading(false);
     }

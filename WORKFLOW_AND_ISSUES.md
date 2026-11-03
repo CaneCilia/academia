@@ -32,7 +32,7 @@ Every process must be committed and pushed directly to GitHub (`origin main`):
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **ISSUE-001** | `bugs` | Missing dependencies causing build failure (`jspdf`, `jspdf-autotable`) | Blocker | ✅ Resolved | `aeb0bab` / Local |
 | **ISSUE-002** | `bugs` | Supabase endpoint DNS resolution failure (`nifgcsoewgzdhsmcaaxq.supabase.co`) | Critical | ⚠️ Documented / Blocked by DB Paused state | Pending DB unpause |
-| **ISSUE-003** | `Refinement` | ESLint & TypeScript: 31 errors across 7 files (`any` types, unused vars) | High | 🔄 In Progress | Planned |
+| **ISSUE-003** | `Refinement` | ESLint & TypeScript: 31 errors across 7 files (`any` types, unused vars) | High | ✅ Resolved | Commit pending |
 | **ISSUE-004** | `bugs` | `api.saveTimetable` duplicate insert without clearing prior class timetable | High | 🔄 Planned | Planned |
 | **ISSUE-005** | `Updates` | Dashboard stats are hardcoded static numbers instead of live DB counts | Medium | 🔄 Planned | Planned |
 | **ISSUE-006** | `Feature` | Add automated unit tests for scheduler worker and constraint validation | High | 🔄 Planned | Planned |
@@ -62,7 +62,8 @@ Every process must be committed and pushed directly to GitHub (`origin main`):
 ---
 
 ### ISSUE-003: TypeScript Strictness & ESLint Fixes
-- **Status**: 🔄 In Progress
+- **Status**: ✅ Resolved
+- **Solution**: Refactored interfaces (`Staff`, `StaffTimetableItem`, `ClassTimetableItem`, `ActivityItem`, `TimetableSlotInput`), removed all `any` types across all 7 pages, cleaned unused variables, and replaced unsafe error assertions with typed `instanceof Error` guards. Both `npm run lint` and `npm run build` now pass with 0 errors.
 - **Problem**: `npm run lint` yields 31 errors and 1 warning:
   - `src/lib/api.ts`: 2 `any` types.
   - `src/lib/schedulerWorker.ts`: unused `_` parameter and non-const declarations.

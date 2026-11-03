@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Clock, Calendar as CalendarIcon, UserCircle, Briefcase, BookOpen } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, type Staff, type StaffTimetableItem } from '../lib/api';
 
 export default function StaffTimetable() {
   const { staffId } = useParams();
   const navigate = useNavigate();
-  const [staff, setStaff] = useState<any>(null);
-  const [timetable, setTimetable] = useState<any[]>([]);
+  const [staff, setStaff] = useState<Staff | null>(null);
+  const [timetable, setTimetable] = useState<StaffTimetableItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -20,8 +20,9 @@ export default function StaffTimetable() {
         
         const scheduleData = await api.getStaffTimetable(staffId);
         setTimetable(scheduleData);
-      } catch (err: any) {
-        alert("Error loading timetable: " + err.message);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        alert("Error loading timetable: " + msg);
       } finally {
         setLoading(false);
       }

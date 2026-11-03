@@ -26,7 +26,7 @@ export function generateTimetable(
   assignments: Assignment[],
   globalBlocks: {staffId: string, day: string, timeIndex: number, subjectId?: string}[] = []
 ): ScheduledClass[] {
-  let schedule: ScheduledClass[] = [];
+  const schedule: ScheduledClass[] = [];
   
   const subjectToStaff = new Map<string, string>();
   assignments.forEach(a => subjectToStaff.set(a.subjectId, a.staffId));
@@ -193,7 +193,7 @@ export function generateTimetable(
       if (schedule.some(s => s.day === day && s.timeIndex === timeIndex)) continue; 
       
       const subjectsToSchedule = Array.from(remainingHours.entries())
-          .filter(([_, h]) => h > 0)
+          .filter(([, h]) => h > 0)
           .sort(() => Math.random() - 0.5);
 
       for (const [subId] of subjectsToSchedule) {
@@ -219,7 +219,7 @@ export function generateTimetable(
         if (schedule.some(s => s.day === day && s.timeIndex === timeIndex)) continue;
         
         const subjectsToSchedule = Array.from(remainingHours.entries())
-            .filter(([_, h]) => h > 0)
+            .filter(([, h]) => h > 0)
             .sort(() => Math.random() - 0.5);
 
         for (const [subId] of subjectsToSchedule) {
@@ -237,7 +237,7 @@ export function generateTimetable(
   }
 
   // Final validation: check if all hours were placed
-  const unplaced = Array.from(remainingHours.entries()).filter(([_, h]) => h > 0);
+  const unplaced = Array.from(remainingHours.entries()).filter(([, h]) => h > 0);
   if (unplaced.length > 0) {
     const names = unplaced.map(([id]) => subjectMap.get(id)?.name).join(', ');
     throw new Error(`Could not complete schedule. Unplaced subjects: ${names}. Check for staff availability or overlapping constraints.`);

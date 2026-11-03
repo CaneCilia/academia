@@ -13,8 +13,9 @@ export default function CourseList() {
       try {
         const data = await api.getSubjects();
         setCourses(data);
-      } catch (err: any) {
-        alert("Error loading courses: " + err.message);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        alert("Error loading courses: " + msg);
       } finally {
         setLoading(false);
       }

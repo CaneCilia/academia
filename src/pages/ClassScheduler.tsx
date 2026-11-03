@@ -69,7 +69,7 @@ export default function ClassScheduler() {
     try {
       const existingTimetable = await api.getClassTimetables(selectedDept, selectedYear, selectedSemester, selectedSection);
       if (existingTimetable.length > 0) {
-        let loadedTimetable = existingTimetable.map(t => ({
+        const loadedTimetable = existingTimetable.map(t => ({
           subjectId: t.subjectId,
           staffId: t.staffId,
           day: t.day,
@@ -108,6 +108,7 @@ export default function ClassScheduler() {
     if (isConfigured) {
       fetchData();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isConfigured, selectedDept, selectedYear, selectedSemester, selectedSection]);
 
   const handleAssignStaff = async (staffId: string) => {
@@ -156,8 +157,8 @@ export default function ClassScheduler() {
       setWorkLog(prev => [{ id: Math.random().toString(), message: logEntry, time: new Date().toLocaleTimeString() }, ...prev]);
       setActiveSubjectId(null); // Clear selection
       await fetchData(); // Refresh data to update loads
-    } catch (err: any) {
-      alert(err.message);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -185,8 +186,8 @@ export default function ClassScheduler() {
 
       setWorkLog(prev => [{ id: Math.random().toString(), message: logEntry, time: new Date().toLocaleTimeString() }, ...prev]);
       await fetchData();
-    } catch (err: any) {
-      alert(err.message);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -211,9 +212,10 @@ export default function ClassScheduler() {
       }
 
       setTimetable(schedule);
-    } catch (err: any) {
+    } catch (err: unknown) {
       // Provide detailed error from the worker
-      alert("Scheduling Constraint Violated: " + err.message);
+      const msg = err instanceof Error ? err.message : String(err);
+      alert("Scheduling Constraint Violated: " + msg);
     }
   };
 
@@ -240,9 +242,10 @@ export default function ClassScheduler() {
     try {
       await api.saveTimetable(timetable, selectedSection);
       alert('Timetable saved successfully to Database!');
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
       console.error('ClassScheduler: Error saving timetable:', err);
-      alert('Error saving timetable: ' + err.message);
+      alert('Error saving timetable: ' + msg);
     } finally {
       setIsSaving(false);
     }
@@ -294,9 +297,10 @@ export default function ClassScheduler() {
 
       const fileName = `Class_Timetable_${selectedDept || 'unknown'}_Y${selectedYear}_S${selectedSemester}_${selectedSection}.pdf`;
       pdf.save(fileName);
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : String(error);
       console.error('PDF generation failed:', error);
-      alert(`Failed to generate PDF: ${error?.message || error}. Please try again.`);
+      alert(`Failed to generate PDF: ${msg}. Please try again.`);
     }
   };
 
@@ -719,7 +723,7 @@ export default function ClassScheduler() {
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#FDFDFD]/30">
-            {filteredStaff.map((staff: any) => {
+            {filteredStaff.map(staff => {
               const maxedOut = staff.coursesAssigned >= staff.maxCourses || staff.hours >= staff.maxHours;
 
               return (

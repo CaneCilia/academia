@@ -9,10 +9,54 @@ export interface Staff {
   id: string;
   name: string;
   specialization: string;
+  department_id?: string;
   max_courses: number;
   max_hours: number;
   courses_assigned: number;
   hours: number;
+  maxCourses: number;
+  maxHours: number;
+  coursesAssigned: number;
+  departmentName?: string;
+}
+
+export interface StaffTimetableItem {
+  id?: string;
+  day_of_week: string;
+  time_slot: number;
+  course_id: string;
+  staff_id: string;
+  section?: string;
+  courses?: {
+    name?: string;
+    type?: string;
+  };
+}
+
+export interface ActivityItem {
+  id: string;
+  courseName: string;
+  staffName: string;
+  section: string;
+  time: string;
+}
+
+export interface ClassTimetableItem {
+  subjectId: string;
+  courseName: string;
+  courseType: string;
+  staffId: string;
+  staffName: string;
+  day: string;
+  timeIndex: number;
+  section: string;
+}
+
+export interface TimetableSlotInput {
+  subjectId: string;
+  staffId: string;
+  day: string;
+  timeIndex: number;
 }
 
 export interface Subject {
@@ -63,10 +107,13 @@ export const api = {
     // Convert to camelCase mapped properties for the frontend
     return deduplicatedData.map(s => ({
       ...s,
+      max_courses: s.max_courses ?? 5,
+      max_hours: s.max_hours ?? 20,
       maxCourses: 5, // Refactored to hard limit 5
       maxHours: 20,   // Refactored to hard limit 20
-      coursesAssigned: s.courses_assigned || 0,
-      hours: s.hours || 0
+      courses_assigned: s.courses_assigned ?? 0,
+      coursesAssigned: s.courses_assigned ?? 0,
+      hours: s.hours ?? 0
     }));
   },
 
@@ -80,9 +127,13 @@ export const api = {
     return {
       ...data,
       departmentName: deptInfo?.name,
+      max_courses: data.max_courses ?? 5,
+      max_hours: data.max_hours ?? 20,
       maxCourses: 5, // Refactored limit
       maxHours: 20,   // Refactored limit
-      coursesAssigned: data.courses_assigned
+      courses_assigned: data.courses_assigned ?? 0,
+      coursesAssigned: data.courses_assigned ?? 0,
+      hours: data.hours ?? 0
     };
   },
 
@@ -198,7 +249,7 @@ export const api = {
     
     // First let's check current constraints
     const staffRes = await supabase.from('staff').select('*').eq('id', staffId).single();
-    let subject: any = null;
+    let subject: { id: string; contact_hours?: number } | null = null;
 
     if (isVirtual) {
       // Create a dummy subject object for common/virtual subjects
@@ -295,7 +346,7 @@ export const api = {
     return true;
   },
 
-  async saveTimetable(schedule: any[], section: string = 'A') {
+  async saveTimetable(schedule: TimetableSlotInput[], section: string = 'A') {
     // schedule array contains { subjectId, staffId, day, timeIndex }
     console.log('saveTimetable called with section:', section);
     console.log('Original schedule length:', schedule.length);

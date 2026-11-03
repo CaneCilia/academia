@@ -59,8 +59,8 @@ export default function OEScheduler() {
       const oeIds = OE_SUBJECT_LIST.map(s => s.id);
       const filteredAssignments = assignments.filter(a => oeIds.includes(a.subjectId));
       setSessionAssignments(filteredAssignments);
-    } catch (err: any) {
-      alert(err.message);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -130,8 +130,8 @@ export default function OEScheduler() {
       setWorkLog(prev => [{ id: Math.random().toString(), message: logEntry, time: new Date().toLocaleTimeString() }, ...prev]);
       setActiveSubjectId(null);
       await fetchData();
-    } catch (err: any) {
-      alert(err.message);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -158,8 +158,8 @@ export default function OEScheduler() {
 
       setWorkLog(prev => [{ id: Math.random().toString(), message: logEntry, time: new Date().toLocaleTimeString() }, ...prev]);
       await fetchData();
-    } catch (err: any) {
-      alert(err.message);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -187,8 +187,9 @@ export default function OEScheduler() {
         }
       }
       setTimetable(oeSchedule);
-    } catch (err: any) {
-      alert("Scheduling Constraint Violated: " + err.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      alert("Scheduling Constraint Violated: " + msg);
     }
   };
 
@@ -198,8 +199,9 @@ export default function OEScheduler() {
     try {
       await api.saveTimetable(timetable);
       alert('Timetable saved successfully!');
-    } catch (err: any) {
-      alert('Error saving timetable: ' + err.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      alert('Error saving timetable: ' + msg);
     } finally {
       setIsSaving(false);
     }

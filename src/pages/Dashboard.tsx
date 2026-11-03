@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
 import { ArrowRight, GraduationCap, UserCircle2, CalendarDays, BookOpen, Clock, Activity } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { api } from '../lib/api';
+import { api, type ActivityItem } from '../lib/api';
 
 export default function Dashboard() {
-  const [activities, setActivities] = useState<any[]>([]);
+  const [activities, setActivities] = useState<ActivityItem[]>([]);
   
   useEffect(() => {
     api.getRecentActivity(6).then(setActivities).catch(console.error);
