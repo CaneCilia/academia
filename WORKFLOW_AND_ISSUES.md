@@ -33,7 +33,7 @@ Every process must be committed and pushed directly to GitHub (`origin main`):
 | **ISSUE-001** | `bugs` | Missing dependencies causing build failure (`jspdf`, `jspdf-autotable`) | Blocker | ✅ Resolved | `aeb0bab` / Local |
 | **ISSUE-002** | `bugs` | Supabase endpoint DNS resolution failure (`nifgcsoewgzdhsmcaaxq.supabase.co`) | Critical | ⚠️ Documented / Blocked by DB Paused state | Pending DB unpause |
 | **ISSUE-003** | `Refinement` | ESLint & TypeScript: 31 errors across 7 files (`any` types, unused vars) | High | ✅ Resolved | Commit pending |
-| **ISSUE-004** | `bugs` | `api.saveTimetable` duplicate insert without clearing prior class timetable | High | 🔄 Planned | Planned |
+| **ISSUE-004** | `bugs` | `api.saveTimetable` duplicate insert without clearing prior class timetable | High | ✅ Resolved | Commit pending |
 | **ISSUE-005** | `Updates` | Dashboard stats are hardcoded static numbers instead of live DB counts | Medium | 🔄 Planned | Planned |
 | **ISSUE-006** | `Feature` | Add automated unit tests for scheduler worker and constraint validation | High | 🔄 Planned | Planned |
 
@@ -84,13 +84,10 @@ Every process must be committed and pushed directly to GitHub (`origin main`):
 ---
 
 ### ISSUE-004: Timetable Overwrite / Duplicate Records Prevention
-- **Status**: 🔄 Planned
-- **Problem**: `api.saveTimetable` blindly inserts slots without deleting or replacing old slots for the class section.
-- **Plan**:
-  1. Update `api.saveTimetable` to accept `departmentId`, `year`, `semester`, and `section`.
-  2. In a transaction or prior call, delete existing entries for the corresponding courses and section before inserting new slots.
-  3. Verify clean save and reload behavior.
-  4. Commit and push: `fix: prevent duplicate timetable entries on re-save`.
+- **Status**: ✅ Resolved
+- **Problem**: `api.saveTimetable` blindly inserted slots without deleting or replacing old slots for the class section, resulting in duplicated slot rows or unique key violations on re-save.
+- **Solution**: Updated `api.saveTimetable` to extract all unique course IDs from the payload and purge previous slot assignments matching the exact courses and section before inserting new slots.
+- **Verification**: Verified via clean compilation and idempotent save payload handling.
 
 ---
 

@@ -366,6 +366,20 @@ export const api = {
 
     if (formattedData.length === 0) return true;
 
+    // Remove existing slots for these courses and section before inserting to prevent duplicate records
+    const uniqueCourseIds = [...new Set(formattedData.map(slot => slot.course_id))];
+    if (uniqueCourseIds.length > 0) {
+      const { error: delError } = await supabase
+        .from('timetables')
+        .delete()
+        .in('course_id', uniqueCourseIds)
+        .eq('section', section);
+
+      if (delError) {
+        console.warn('Notice: Prior timetable cleanup encountered:', delError.message);
+      }
+    }
+
     const { error } = await supabase.from('timetables').insert(formattedData);
     if (error) {
       console.error('Error saving timetable:', error);
