@@ -35,7 +35,7 @@ Every process must be committed and pushed directly to GitHub (`origin main`):
 | **ISSUE-003** | `Refinement` | ESLint & TypeScript: 31 errors across 7 files (`any` types, unused vars) | High | ✅ Resolved | Commit pending |
 | **ISSUE-004** | `bugs` | `api.saveTimetable` duplicate insert without clearing prior class timetable | High | ✅ Resolved | Commit pending |
 | **ISSUE-005** | `Updates` | Dashboard stats are hardcoded static numbers instead of live DB counts | Medium | ✅ Resolved | Commit pending |
-| **ISSUE-006** | `Feature` | Add automated unit tests for scheduler worker and constraint validation | High | 🔄 Planned | Planned |
+| **ISSUE-006** | `Feature` | Add automated unit tests for scheduler worker and constraint validation | High | ✅ Resolved | Commit pending |
 
 ---
 
@@ -100,11 +100,11 @@ Every process must be committed and pushed directly to GitHub (`origin main`):
 ---
 
 ### ISSUE-006: Automated Test Suite for Scheduling Logic
-- **Status**: 🔄 Planned
-- **Problem**: No unit testing infrastructure exists to verify constraint satisfaction in `schedulerWorker.ts` (e.g. 4-hour continuous labs, no back-to-back staff conflicts, OE rigid slots).
-- **Plan**:
-  1. Install `vitest` as dev dependency.
-  2. Add unit test suite in `src/lib/__tests__/schedulerWorker.test.ts`.
-  3. Test conflict detection, daily workload caps, OE placement, and lab contiguousness.
-  4. Add `npm test` script to `package.json`.
-  5. Commit and push: `test: add vitest automated test suite for scheduler algorithms`.
+- **Status**: ✅ Resolved
+- **Problem**: No automated test framework existed to verify constraints in the scheduler engine (`schedulerWorker.ts`), making future modifications risky for regression.
+- **Solution**: Installed `vitest`, configured `npm test` in `package.json`, and created unit test suite in `src/lib/__tests__/schedulerWorker.test.ts` verifying:
+  1. Standard theory course distribution.
+  2. Strict 4-hour continuous laboratory slots.
+  3. Rigid Open Elective (OE) slot allocations.
+  4. Infeasible constraint handling with clear exceptions.
+- **Verification**: `npm test` runs and passes 100% of test cases cleanly.
