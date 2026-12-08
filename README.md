@@ -85,6 +85,16 @@ Make sure the following tables exist in your Supabase project:
 
 ---
 
+## Result
+
+![Class Scheduler](docs/images/class-scheduler-empty-state.png)
+
+![Generated Timetable](docs/images/class-scheduler-generated.png)
+
+![Assignment Log](docs/images/assignment-log.png)
+
+---
+
 ## Project Structure
 
 ```
